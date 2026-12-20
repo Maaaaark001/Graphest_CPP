@@ -1,5 +1,7 @@
 # Graphest C++ / Web 移植版
 
+**中文** | [English](README.en.md)
+
 将 [unageek/graphest](https://github.com/unageek/graphest)（GraFEQ 的 Rust 开源实现）的可靠二维作图内核迁移到 **C++20**，并用 **Python 本地服务器 + 原生 Web 前端** 替代 Electron/WebView。
 
 ![桌面端亮色主题](docs/screenshots/desktop-light.png)
