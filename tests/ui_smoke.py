@@ -24,6 +24,37 @@ def main():
         assert page.locator("#relation-list > li").count() == 1, "default relation missing"
         hidden = page.eval_on_selector("#render-pill", "el => el.hidden && getComputedStyle(el).display === 'none'")
         assert hidden, "render pill still visible after completion"
+        page.wait_for_timeout(350)
+
+        def canvas_hash():
+            return page.eval_on_selector("#graph", """el => {
+                const ctx = el.getContext('2d');
+                const data = ctx.getImageData(0, 0, el.width, el.height).data;
+                let h = 2166136261;
+                for (let i = 0; i < data.length; i += 13) h = Math.imul(h ^ data[i], 16777619);
+                return (h >>> 0);
+            }""")
+
+        # Grid and axes toggles must actually change the painted canvas.
+        base_hash = canvas_hash()
+        page.click("#btn-grid")
+        page.wait_for_timeout(150)
+        assert page.get_attribute("#btn-grid", "aria-pressed") == "false"
+        grid_off_hash = canvas_hash()
+        assert grid_off_hash != base_hash, "grid toggle did not change the canvas"
+        page.click("#btn-grid")
+        page.wait_for_timeout(150)
+        assert page.get_attribute("#btn-grid", "aria-pressed") == "true"
+        grid_on_hash = canvas_hash()
+        assert grid_on_hash != grid_off_hash, "grid did not come back after toggling on"
+        page.click("#btn-axes")
+        page.wait_for_timeout(150)
+        assert page.get_attribute("#btn-axes", "aria-pressed") == "false"
+        axes_off_hash = canvas_hash()
+        assert axes_off_hash != grid_on_hash, "axes toggle did not change the canvas"
+        page.click("#btn-axes")
+        page.wait_for_timeout(150)
+        assert canvas_hash() == grid_on_hash, "axes did not come back after toggling on"
 
         # Invalid input produces a parse error message and does not add a row.
         page.fill("#relation-input", "y = sin(")
@@ -39,6 +70,30 @@ def main():
         page.press("#relation-input", "Enter")
         page.wait_for_function("document.querySelectorAll('#relation-list > li').length === 2", timeout=10000)
         page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+
+        # Re-checking visibility renders immediately (no separate refresh needed).
+        before_vis = len(export_requests)
+        page.click("#relation-list > li:first-child .vis span")
+        page.wait_for_function("document.querySelector('#relation-list > li:first-child .rel-status-text').textContent.includes('已隐藏')", timeout=10000)
+        page.click("#relation-list > li:first-child .vis span")
+        page.wait_for_function("document.querySelector('#relation-list > li:first-child .rel-status-text').textContent.includes('已完成')", timeout=15000)
+        assert len(export_requests) > before_vis, "re-enabling visibility did not trigger a render request"
+        assert any('"relation":"y = sin(x)"' in (d or '') for d in export_requests[before_vis:]), export_requests[before_vis:]
+
+        # Inline editing: click the relation text, change it, commit with Enter.
+        page.click("#relation-list > li:first-child .rel-text")
+        page.wait_for_selector("#relation-list > li:first-child .rel-edit", timeout=5000)
+        page.fill("#relation-list > li:first-child .rel-edit", "y = cos(x)")
+        page.press("#relation-list > li:first-child .rel-edit", "Enter")
+        page.wait_for_function("document.querySelector('#relation-list > li:first-child .rel-text').textContent === 'y = cos(x)'", timeout=10000)
+        page.wait_for_function("document.querySelector('#relation-list > li:first-child .rel-status-text').textContent.includes('已完成')", timeout=15000)
+        assert any('"relation":"y = cos(x)"' in (d or '') for d in export_requests), "edited relation was not re-rendered"
+        page.click("#relation-list > li:first-child .rel-text")
+        page.wait_for_selector("#relation-list > li:first-child .rel-edit", timeout=5000)
+        page.fill("#relation-list > li:first-child .rel-edit", "y = sin(")
+        page.press("#relation-list > li:first-child .rel-edit", "Escape")
+        page.wait_for_function("!document.querySelector('#relation-list > li:first-child .rel-edit')", timeout=5000)
+        assert page.locator("#relation-list > li:first-child .rel-text").inner_text() == "y = cos(x)"
 
         # Example dropdown adds a polar relation and renders.
         options = page.eval_on_selector_all("#examples-select option", "els => els.map(e => e.value)")

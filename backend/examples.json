@@ -86,5 +86,21 @@
   {
     "name": "高斯钟形",
     "relation": "y = exp(-x^2)"
+  },
+  {
+    "name": "复数参数方程 (单位圆)",
+    "relation": "x + i y = exp(i t)"
+  },
+  {
+    "name": "欧拉公式 (实部)",
+    "relation": "y = Re(exp(i x))"
+  },
+  {
+    "name": "欧拉公式 (虚部)",
+    "relation": "y = Im(exp(i x))"
+  },
+  {
+    "name": "整数格点选圆",
+    "relation": "(x - 0.3m)^2 + (y - 0.3n)^2 < 0.1^2 ∧ |n| ≤ 5 ∧ mod(m + n, 3) = 0"
   }
 ]

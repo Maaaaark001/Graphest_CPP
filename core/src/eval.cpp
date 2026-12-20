@@ -1,11 +1,13 @@
 #include "expr.hpp"
 #include "arb_util.hpp"
 #include <flint/acb.h>
+#include <flint/acb_hypgeom.h>
 #include <flint/acb_elliptic.h>
 #include <flint/arb_hypgeom.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <unordered_map>
 #include <vector>
 
 namespace gp {
@@ -17,6 +19,43 @@ constexpr double PI_D = 3.141592653589793238462643383279502884;
 IVal none_val() { IVal v; v.def = DEF_NONE; return v; }
 IVal partial_entire() { IVal v; v.a = Arb::entire(); v.def = DEF_PARTIAL; return v; }
 IVal make_val(Arb a, Def d) { IVal v; v.a = std::move(a); v.def = d; return v; }
+
+// Minimal RAII wrapper for FLINT's complex ball type (acb).
+struct Acb {
+    acb_t v;
+    Acb() { acb_init(v); }
+    Acb(const Acb &o) { acb_init(v); acb_set(v, o.v); }
+    Acb(Acb &&o) noexcept { acb_init(v); acb_swap(v, o.v); }
+    ~Acb() { acb_clear(v); }
+    Acb &operator=(const Acb &o) { if (this != &o) acb_set(v, o.v); return *this; }
+    Acb &operator=(Acb &&o) noexcept { if (this != &o) acb_swap(v, o.v); return *this; }
+    acb_ptr raw() { return v; }
+    acb_srcptr raw() const { return v; }
+};
+
+CVal cval_none() { CVal z; z.re = none_val(); z.im = none_val(); return z; }
+CVal cval_from_ival(const IVal &x) { CVal z; z.re = x; z.im.a = Arb(0.0); z.im.def = x.def; return z; }
+CVal cval_from_acb(const acb_t c, Def d) {
+    CVal z;
+    arb_t re, im; arb_init(re); arb_init(im);
+    acb_get_real(re, c); acb_get_imag(im, c);
+    bool ok = arb_valid(re) && arb_valid(im);
+    arb_clear(re); arb_clear(im);
+    if (!ok || !acb_is_finite(c)) {
+        z.re = partial_entire(); z.im = partial_entire();
+        return z;
+    }
+    acb_get_real(z.re.a.raw(), c); acb_get_imag(z.im.a.raw(), c);
+    z.re.def = d; z.im.def = d;
+    return z;
+}
+void cval_to_acb(acb_t out, const CVal &z) {
+    acb_set_arb_arb(out, z.re.a.raw(), z.im.a.raw());
+}
+Def cval_def(const CVal &z) {
+    if (z.re.def == DEF_NONE || z.im.def == DEF_NONE) return DEF_NONE;
+    return (Def)std::min((int)z.re.def, (int)z.im.def);
+}
 Def min_def(Def a, Def b) { return (Def)std::min((int)a, (int)b); }
 
 const Arb &c_pi() { static const Arb v = Arb::pi(); return v; }
@@ -291,18 +330,54 @@ IVal pow_vals(const IVal &base, const IVal &ex, bool real_branch) {
 }
 
 IVal eval_real_impl(const Expr &e, const Args &args);
+Tri eval_bool_impl(const Expr &e, const Args &args);
+IVal eval_real_uncached(const Expr &e, const Args &args);
+Tri eval_bool_uncached(const Expr &e, const Args &args);
+CVal eval_complex_impl(const Expr &e, const Args &args);
+
+// Per-box memoization. The AST is hash-consed by the parser, so repeated
+// subexpressions share pointers and are evaluated once per Args (box/point).
+struct EvalCache {
+    std::unordered_map<const Expr *, IVal> real;
+    std::unordered_map<const Expr *, Tri> boolean;
+};
+thread_local EvalCache *t_eval_cache = nullptr;
+
+IVal eval_real_impl(const Expr &e, const Args &args) {
+    if (t_eval_cache) {
+        auto it = t_eval_cache->real.find(&e);
+        if (it != t_eval_cache->real.end()) return it->second;
+    }
+    IVal v = eval_real_uncached(e, args);
+    if (t_eval_cache) t_eval_cache->real.emplace(&e, v);
+    return v;
+}
 
 Tri eval_bool_impl(const Expr &e, const Args &args) {
+    if (t_eval_cache) {
+        auto it = t_eval_cache->boolean.find(&e);
+        if (it != t_eval_cache->boolean.end()) return it->second;
+    }
+    Tri v = eval_bool_uncached(e, args);
+    if (t_eval_cache) t_eval_cache->boolean.emplace(&e, v);
+    return v;
+}
+
+Tri eval_bool_uncached(const Expr &e, const Args &args) {
     switch (e.op) {
     case Op::BoolConst:
         return (e.literal == "true") ? TRI_TRUE : TRI_FALSE;
     case Op::Not: return (Tri)(2 - (int)eval_bool_impl(*e.args[0], args));
     case Op::And: {
-        Tri a = eval_bool_impl(*e.args[0], args), b = eval_bool_impl(*e.args[1], args);
+        Tri a = eval_bool_impl(*e.args[0], args);
+        if (a == TRI_FALSE) return TRI_FALSE;
+        Tri b = eval_bool_impl(*e.args[1], args);
         return (Tri)std::min((int)a, (int)b);
     }
     case Op::Or: {
-        Tri a = eval_bool_impl(*e.args[0], args), b = eval_bool_impl(*e.args[1], args);
+        Tri a = eval_bool_impl(*e.args[0], args);
+        if (a == TRI_TRUE) return TRI_TRUE;
+        Tri b = eval_bool_impl(*e.args[1], args);
         return (Tri)std::max((int)a, (int)b);
     }
     case Op::If: {
@@ -322,18 +397,40 @@ Tri eval_bool_impl(const Expr &e, const Args &args) {
         IVal a = eval_real_impl(*e.args[0], args);
         IVal b = eval_real_impl(*e.args[1], args);
         if (a.def == DEF_NONE || b.def == DEF_NONE) return TRI_FALSE;
-        bool all_true = false, all_false = false, neq = false;
+        bool full = a.def == DEF_FULL && b.def == DEF_FULL;
+        bool same_expr = expr_structurally_equal(*e.args[0], *e.args[1]);
+        if (same_expr) {
+            if (e.op == Op::Ne) return TRI_FALSE;
+            if (e.op == Op::Eq) return full ? TRI_TRUE : TRI_UNCERTAIN;
+            if (e.op == Op::Le || e.op == Op::Ge) return full ? TRI_TRUE : TRI_UNCERTAIN;
+            return TRI_FALSE; // Lt/Gt of a value with itself is always false
+        }
+        // Eq(A, |A|) is true where A is non-negative, false where A is strictly
+        // negative.  This identity is extremely common in GrafEq examples
+        // (e.g. Solid Disc) and is exact pointwise, not just at sampled points.
+        if (e.op == Op::Eq || e.op == Op::Ne) {
+            const Expr *absNode = nullptr; const Expr *otherNode = nullptr;
+            if (e.args[0]->op == Op::Abs) { absNode = e.args[0].get(); otherNode = e.args[1].get(); }
+            else if (e.args[1]->op == Op::Abs) { absNode = e.args[1].get(); otherNode = e.args[0].get(); }
+            if (absNode && otherNode && absNode->args[0] && expr_structurally_equal(*absNode->args[0], *otherNode)) {
+                IVal child = eval_real_impl(*absNode->args[0], args);
+                if (child.def == DEF_NONE) return TRI_FALSE;
+                double lo, hi; bounds_d(child.a.raw(), lo, hi);
+                if (child.def == DEF_FULL && lo >= 0.0) return e.op == Op::Eq ? TRI_TRUE : TRI_FALSE;
+                if (hi < 0.0) return e.op == Op::Eq ? TRI_FALSE : TRI_TRUE;
+                return TRI_UNCERTAIN;
+            }
+        }
+        bool all_true = false, all_false = false;
         switch (e.op) {
         case Op::Eq: all_true = arb_exact_equal(a.a.raw(), b.a.raw()); all_false = !interval_overlaps(a.a.raw(), b.a.raw()); break;
-        case Op::Ne: neq = true; all_true = !interval_overlaps(a.a.raw(), b.a.raw()); all_false = arb_exact_equal(a.a.raw(), b.a.raw()); break;
+        case Op::Ne: all_true = !interval_overlaps(a.a.raw(), b.a.raw()); all_false = arb_exact_equal(a.a.raw(), b.a.raw()); break;
         case Op::Lt: all_true = arb_lt_all(a.a.raw(), b.a.raw()); all_false = arb_ge_all(a.a.raw(), b.a.raw()); break;
         case Op::Le: all_true = arb_le_all(a.a.raw(), b.a.raw()); all_false = arb_gt_all(a.a.raw(), b.a.raw()); break;
         case Op::Gt: all_true = arb_gt_all(a.a.raw(), b.a.raw()); all_false = arb_le_all(a.a.raw(), b.a.raw()); break;
         case Op::Ge: all_true = arb_ge_all(a.a.raw(), b.a.raw()); all_false = arb_lt_all(a.a.raw(), b.a.raw()); break;
         default: break;
         }
-        (void)neq;
-        bool full = a.def == DEF_FULL && b.def == DEF_FULL;
         if (all_true && full) return TRI_TRUE;
         if (all_false) return TRI_FALSE;
         return TRI_UNCERTAIN;
@@ -342,7 +439,7 @@ Tri eval_bool_impl(const Expr &e, const Args &args) {
     }
 }
 
-IVal eval_real_impl(const Expr &e, const Args &args) {
+IVal eval_real_uncached(const Expr &e, const Args &args) {
     auto arg = [&](int i) { return eval_real_impl(*e.args[i], args); };
     switch (e.op) {
     case Op::Number: return make_val(e.number, DEF_FULL);
@@ -366,7 +463,56 @@ IVal eval_real_impl(const Expr &e, const Args &args) {
     case Op::Neg: { IVal x = arg(0); if (x.def == DEF_NONE) return none_val(); Arb r; arb_neg(r.raw(), x.a.raw()); return make_val(std::move(r), x.def); }
     case Op::Pow: return pow_vals(arg(0), arg(1), false);
     case Op::RealPow: return pow_vals(arg(0), arg(1), true);
-    case Op::Abs: { IVal x = arg(0); if (x.def == DEF_NONE) return none_val(); Arb r; arb_abs(r.raw(), x.a.raw()); return make_val(std::move(r), x.def); }
+    case Op::Abs: {
+        if (e.args[0]->type == ValType::Complex) {
+            CVal z = eval_complex_impl(*e.args[0], args);
+            Def d = cval_def(z);
+            if (d == DEF_NONE) return none_val();
+            Acb c; cval_to_acb(c.raw(), z);
+            Arb r; acb_abs(r.raw(), c.raw(), PREC);
+            if (!arb_valid(r.raw())) return partial_entire();
+            return make_val(std::move(r), d);
+        }
+        IVal x = arg(0); if (x.def == DEF_NONE) return none_val(); Arb r; arb_abs(r.raw(), x.a.raw()); return make_val(std::move(r), x.def);
+    }
+    case Op::ComplexI: return none_val();
+    case Op::Re: {
+        if (e.args[0]->type == ValType::Complex) {
+            CVal z = eval_complex_impl(*e.args[0], args);
+            if (z.re.def == DEF_NONE) return none_val();
+            return z.re;
+        }
+        return arg(0);
+    }
+    case Op::Im: {
+        if (e.args[0]->type == ValType::Complex) {
+            CVal z = eval_complex_impl(*e.args[0], args);
+            if (z.im.def == DEF_NONE) return none_val();
+            return z.im;
+        }
+        return make_val(Arb(0.0), DEF_FULL);
+    }
+    case Op::Arg: {
+        if (e.args[0]->type == ValType::Complex) {
+            CVal z = eval_complex_impl(*e.args[0], args);
+            Def d = cval_def(z);
+            if (d == DEF_NONE) return none_val();
+            Acb c; cval_to_acb(c.raw(), z);
+            Arb r; acb_arg(r.raw(), c.raw(), PREC);
+            if (!arb_valid(r.raw())) return partial_entire();
+            return make_val(std::move(r), d);
+        }
+        IVal x = arg(0);
+        if (x.def == DEF_NONE) return none_val();
+        double lo, hi; bounds_d(x.a.raw(), lo, hi);
+        if (lo > 0.0) return make_val(Arb(0.0), x.def);
+        if (hi < 0.0) return make_val(c_pi(), x.def);
+        if (lo == 0.0 && hi == 0.0) return none_val();
+        return make_val(make_interval(-PI_D, PI_D), DEF_PARTIAL);
+    }
+    case Op::Conj: {
+        return arg(0);
+    }
     case Op::Sqrt: return sqrt_val(arg(0));
     case Op::Exp: return apply_arb_unary(arg(0), arb_exp);
     case Op::Log: return log_val(arg(0));
@@ -514,15 +660,24 @@ IVal eval_real_impl(const Expr &e, const Args &args) {
         if (!arb_valid(r.raw())) return partial_entire();
         return make_val(std::move(r), x.def);
     }
-    case Op::Digamma: {
-        IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
-        if (e.args.size() == 1) {
-            if (has_nonpositive_integer_pole(x.a)) return partial_entire();
-            Arb r; arb_digamma(r.raw(), x.a.raw(), PREC);
-            if (!arb_valid(r.raw())) return partial_entire();
-            return make_val(std::move(r), x.def);
+    case Op::Digamma: case Op::PolyGamma: {
+        if (e.args.size() == 2) {
+            // psi(n, x): n-th polygamma; FLINT acb_polygamma(res, s=n, z=x).
+            IVal n = arg(0), x = arg(1);
+            if (n.def == DEF_NONE || x.def == DEF_NONE) return none_val();
+            Acb cn, cx, out;
+            acb_set_arb(cn.raw(), n.a.raw()); acb_set_arb(cx.raw(), x.a.raw());
+            acb_polygamma(out.raw(), cn.raw(), cx.raw(), PREC);
+            if (!acb_is_finite(out.raw())) return partial_entire();
+            Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
+            if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return partial_entire();
+            return make_val(std::move(re), min_def(n.def, x.def));
         }
-        return partial_entire();
+        IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
+        if (has_nonpositive_integer_pole(x.a)) return partial_entire();
+        Arb r; arb_digamma(r.raw(), x.a.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), x.def);
     }
     case Op::Zeta: {
         IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
@@ -535,6 +690,16 @@ IVal eval_real_impl(const Expr &e, const Args &args) {
         IVal a = arg(0), b = arg(1);
         IVal ga = gamma_val(a), gb = gamma_val(b), gab = gamma_val(add_vals(a, b));
         return div_vals(mul_vals(ga, gb), gab);
+    }
+    case Op::BetaInc: case Op::BetaIncReg: {
+        // Beta(x, a, b) / I_x(a, b); FLINT takes (a, b, x).
+        IVal x = arg(0), a = arg(1), b = arg(2);
+        if (x.def == DEF_NONE || a.def == DEF_NONE || b.def == DEF_NONE) return none_val();
+        if (has_nonpositive_integer_pole(a.a)) return partial_entire();
+        Arb r;
+        arb_hypgeom_beta_lower(r.raw(), a.a.raw(), b.a.raw(), x.a.raw(), e.op == Op::BetaIncReg ? 1 : 0, PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), min_def(x.def, min_def(a.def, b.def)));
     }
     case Op::GammaInc: case Op::GammaIncLower: case Op::GammaIncReg: case Op::GammaIncLowerReg: {
         IVal s = arg(0), z = arg(1);
@@ -571,15 +736,74 @@ IVal eval_real_impl(const Expr &e, const Args &args) {
         IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
         double lo, hi; bounds_d(x.a.raw(), lo, hi);
         if (hi >= 1.0) { if (lo >= 1.0) return none_val(); }
-        acb_t in, out; acb_init(in); acb_init(out);
-        acb_set_arb(in, x.a.raw());
-        if (e.op == Op::EllipticK) acb_elliptic_k(out, in, PREC); else acb_elliptic_e(out, in, PREC);
-        Arb re; acb_get_real(re.raw(), out);
-        acb_clear(in); acb_clear(out);
-        if (!arb_valid(re.raw())) return partial_entire();
+        Acb in, out;
+        acb_set_arb(in.raw(), x.a.raw());
+        if (e.op == Op::EllipticK) acb_elliptic_k(out.raw(), in.raw(), PREC); else acb_elliptic_e(out.raw(), in.raw(), PREC);
+        if (!acb_is_finite(out.raw())) return partial_entire();
+        Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
+        if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return partial_entire();
         return make_val(std::move(re), (hi >= 1.0) ? DEF_PARTIAL : x.def);
     }
+    case Op::EllipticF: case Op::EllipticEInc: case Op::EllipticPiInc: {
+        // F(phi,m), E(phi,m), Pi(n,phi,m); times_pi = 0 (arguments in radians).
+        IVal n, phi, m;
+        if (e.op == Op::EllipticPiInc) { n = arg(0); phi = arg(1); m = arg(2); }
+        else { phi = arg(0); m = arg(1); }
+        if (phi.def == DEF_NONE || m.def == DEF_NONE || (e.op == Op::EllipticPiInc && n.def == DEF_NONE)) return none_val();
+        Acb cn, cphi, cm, out;
+        acb_set_arb(cphi.raw(), phi.a.raw()); acb_set_arb(cm.raw(), m.a.raw());
+        if (e.op == Op::EllipticPiInc) acb_set_arb(cn.raw(), n.a.raw());
+        if (e.op == Op::EllipticF) acb_elliptic_f(out.raw(), cphi.raw(), cm.raw(), 0, PREC);
+        else if (e.op == Op::EllipticEInc) acb_elliptic_e_inc(out.raw(), cphi.raw(), cm.raw(), 0, PREC);
+        else acb_elliptic_pi_inc(out.raw(), cn.raw(), cphi.raw(), cm.raw(), 0, PREC);
+        if (!acb_is_finite(out.raw())) return partial_entire();
+        Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
+        if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return partial_entire();
+        return make_val(std::move(re), min_def(phi.def, m.def));
+    }
+    case Op::EllipticPi: {
+        IVal n = arg(0), m = arg(1);
+        if (n.def == DEF_NONE || m.def == DEF_NONE) return none_val();
+        Acb cn, cm, out;
+        acb_set_arb(cn.raw(), n.a.raw()); acb_set_arb(cm.raw(), m.a.raw());
+        acb_elliptic_pi(out.raw(), cn.raw(), cm.raw(), PREC);
+        if (!acb_is_finite(out.raw())) return partial_entire();
+        Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
+        if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return partial_entire();
+        return make_val(std::move(re), min_def(n.def, m.def));
+    }
+    case Op::ExpIntegralE: {
+        IVal n = arg(0), x = arg(1);
+        if (n.def == DEF_NONE || x.def == DEF_NONE) return none_val();
+        Arb r; arb_hypgeom_expint(r.raw(), n.a.raw(), x.a.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), min_def(n.def, x.def));
+    }
     case Op::LambertW: {
+        if (e.args.size() == 2) {
+            // W(k, x), k must be 0 or -1.
+            IVal k = arg(0), x = arg(1);
+            if (k.def == DEF_NONE || x.def == DEF_NONE) return none_val();
+            long ki = 0;
+            if (!is_exact_si(k.a.raw(), ki) || (ki != 0 && ki != -1)) return partial_entire();
+            double lo, hi; bounds_d(x.a.raw(), lo, hi);
+            double minx = -1.0 / std::exp(1.0);
+            if (ki == 0 && hi < minx) return none_val();
+            if (ki == -1 && (hi >= 0.0 || lo < minx)) {
+                if (hi < minx) return none_val();
+            }
+            Acb cx, out; fmpz_t kz; fmpz_init(kz); fmpz_set_si(kz, ki);
+            acb_set_arb(cx.raw(), x.a.raw());
+            acb_lambertw(out.raw(), cx.raw(), kz, 0, PREC);
+            fmpz_clear(kz);
+            if (!acb_is_finite(out.raw())) return partial_entire();
+            Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
+            if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return partial_entire();
+            Def d = x.def;
+            if (ki == -1 && (lo < minx || hi >= 0.0)) d = DEF_PARTIAL;
+            if (ki == 0 && lo < minx) d = DEF_PARTIAL;
+            return make_val(std::move(re), d);
+        }
         IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
         double lo, hi; bounds_d(x.a.raw(), lo, hi);
         double minx = -1.0 / std::exp(1.0);
@@ -614,6 +838,22 @@ IVal eval_real_impl(const Expr &e, const Args &args) {
     }
     case Op::Ei: return apply_arb_unary(arg(0), arb_hypgeom_ei);
     case Op::Li: {
+        if (e.args.size() == 2) {
+            // Li_n(x): polylogarithm, order 1 (x) and argument 2 (x). FLINT's
+            // acb_polylog takes (s, z).
+            IVal s = arg(0), x = arg(1);
+            if (s.def == DEF_NONE || x.def == DEF_NONE) return none_val();
+            Acb cs, cx, out;
+            acb_set_arb(cs.raw(), s.a.raw()); acb_set_arb(cx.raw(), x.a.raw());
+            acb_polylog(out.raw(), cs.raw(), cx.raw(), PREC);
+            if (!acb_is_finite(out.raw())) return partial_entire();
+            Arb r, im; acb_get_real(r.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
+            if (!contains_zero(im.raw())) return partial_entire();
+            Arb re; acb_get_real(re.raw(), out.raw());
+            if (!arb_valid(re.raw())) return partial_entire();
+            return make_val(std::move(re), min_def(s.def, x.def));
+        }
+        if (e.args.empty()) return none_val();
         IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
         double lo, hi; bounds_d(x.a.raw(), lo, hi);
         if (hi <= 0.0) return none_val();
@@ -653,9 +893,316 @@ IVal eval_real_impl(const Expr &e, const Args &args) {
     }
 }
 
+CVal eval_complex_impl(const Expr &e, const Args &args) {
+    if (e.type == ValType::Real) {
+        return cval_from_ival(eval_real_impl(e, args));
+    }
+    if (e.type != ValType::Complex) return cval_none();
+    auto sub = [&](int i) -> CVal {
+        const Expr &a = *e.args[i];
+        if (a.type == ValType::Real) return cval_from_ival(eval_real_impl(a, args));
+        return eval_complex_impl(a, args);
+    };
+    auto unary = [&](auto fn) -> CVal {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb a, out; cval_to_acb(a.raw(), x);
+        fn(out.raw(), a.raw(), PREC);
+        return cval_from_acb(out.raw(), d);
+    };
+    auto binary = [&](auto fn) -> CVal {
+        CVal a = sub(0), b = sub(1); Def d = cval_def(a);
+        if (d == DEF_NONE) return cval_none();
+        d = (Def)std::min((int)d, (int)cval_def(b));
+        if (d == DEF_NONE) return cval_none();
+        Acb ca, cb, out; cval_to_acb(ca.raw(), a); cval_to_acb(cb.raw(), b);
+        fn(out.raw(), ca.raw(), cb.raw(), PREC);
+        return cval_from_acb(out.raw(), d);
+    };
+    switch (e.op) {
+    case Op::ComplexI: {
+        CVal z; z.re = make_val(Arb(0.0), DEF_FULL); z.im = make_val(Arb(1.0), DEF_FULL); return z;
+    }
+    case Op::Add: return binary(acb_add);
+    case Op::Sub: return binary(acb_sub);
+    case Op::Mul: return binary(acb_mul);
+    case Op::Div: {
+        CVal b = sub(1);
+        if (cval_def(b) == DEF_NONE) return cval_none();
+        if (arb_is_zero(b.re.a.raw()) && arb_is_zero(b.im.a.raw())) return cval_none();
+        return binary(acb_div);
+    }
+    case Op::Neg: {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb a; cval_to_acb(a.raw(), x); acb_neg(a.raw(), a.raw());
+        return cval_from_acb(a.raw(), d);
+    }
+    case Op::Pow: case Op::RealPow: return binary(acb_pow);
+    case Op::Sqrt: return unary(acb_sqrt);
+    case Op::Exp: return unary(acb_exp);
+    case Op::Log: return unary(acb_log);
+    case Op::LogBase: {
+        CVal base = sub(0), x = sub(1);
+        Def d = (Def)std::min((int)cval_def(base), (int)cval_def(x));
+        if (d == DEF_NONE) return cval_none();
+        Acb cb, cx, lx, lb, out;
+        cval_to_acb(cb.raw(), base); cval_to_acb(cx.raw(), x);
+        acb_log(lx.raw(), cx.raw(), PREC); acb_log(lb.raw(), cb.raw(), PREC);
+        acb_div(out.raw(), lx.raw(), lb.raw(), PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::Sin: return unary(acb_sin);
+    case Op::Cos: return unary(acb_cos);
+    case Op::Tan: return unary(acb_tan);
+    case Op::Cot: return unary(acb_cot);
+    case Op::Sec: return unary(acb_sec);
+    case Op::Csc: return unary(acb_csc);
+    case Op::Asin: return unary(acb_asin);
+    case Op::Acos: return unary(acb_acos);
+    case Op::Atan: return unary(acb_atan);
+    case Op::Asinh: return unary(acb_asinh);
+    case Op::Acosh: return unary(acb_acosh);
+    case Op::Atanh: return unary(acb_atanh);
+    case Op::Sech: return unary(acb_sech);
+    case Op::Csch: return unary(acb_csch);
+    case Op::Acsc: case Op::Asec: case Op::Acot: case Op::Acsch: case Op::Asech: case Op::Acoth: {
+        CVal x = unary(acb_inv); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb a, out; cval_to_acb(a.raw(), x);
+        if (e.op == Op::Acsc) acb_asin(out.raw(), a.raw(), PREC);
+        else if (e.op == Op::Asec) acb_acos(out.raw(), a.raw(), PREC);
+        else if (e.op == Op::Acot) acb_atan(out.raw(), a.raw(), PREC);
+        else if (e.op == Op::Acsch) acb_asinh(out.raw(), a.raw(), PREC);
+        else if (e.op == Op::Asech) acb_acosh(out.raw(), a.raw(), PREC);
+        else acb_atanh(out.raw(), a.raw(), PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::Sinh: return unary(acb_sinh);
+    case Op::Cosh: return unary(acb_cosh);
+    case Op::Tanh: return unary(acb_tanh);
+    case Op::Coth: return unary(acb_coth);
+    case Op::Abs: {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb a; cval_to_acb(a.raw(), x);
+        Arb r; acb_abs(r.raw(), a.raw(), PREC);
+        CVal z; z.re = arb_valid(r.raw()) ? make_val(std::move(r), d) : partial_entire(); z.im = make_val(Arb(0.0), d);
+        return z;
+    }
+    case Op::Re: {
+        CVal x = sub(0); if (cval_def(x) == DEF_NONE) return cval_none();
+        CVal z = x; z.im = make_val(Arb(0.0), x.re.def); return z;
+    }
+    case Op::Im: {
+        CVal x = sub(0); if (cval_def(x) == DEF_NONE) return cval_none();
+        CVal z; z.re = x.im; z.im = make_val(Arb(0.0), x.im.def); return z;
+    }
+    case Op::Arg: {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb a; cval_to_acb(a.raw(), x);
+        Arb r; acb_arg(r.raw(), a.raw(), PREC);
+        CVal z; z.re = arb_valid(r.raw()) ? make_val(std::move(r), d) : partial_entire(); z.im = make_val(Arb(0.0), d);
+        return z;
+    }
+    case Op::Conj: {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb a; cval_to_acb(a.raw(), x); acb_conj(a.raw(), a.raw());
+        return cval_from_acb(a.raw(), d);
+    }
+    case Op::Sign: {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb a, out; cval_to_acb(a.raw(), x); acb_sgn(out.raw(), a.raw(), PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::If: {
+        Tri c = eval_bool_impl(*e.args[0], args);
+        if (c == TRI_TRUE) return sub(1);
+        if (c == TRI_FALSE) return sub(2);
+        CVal a = sub(1), b = sub(2);
+        if (cval_def(a) == DEF_NONE && cval_def(b) == DEF_NONE) return cval_none();
+        if (cval_def(a) == DEF_NONE) { b.re.def = DEF_PARTIAL; b.im.def = DEF_PARTIAL; return b; }
+        if (cval_def(b) == DEF_NONE) { a.re.def = DEF_PARTIAL; a.im.def = DEF_PARTIAL; return a; }
+        CVal z; Arb r;
+        arb_union(r.raw(), a.re.a.raw(), b.re.a.raw(), PREC); z.re = make_val(std::move(r), DEF_PARTIAL);
+        arb_union(r.raw(), a.im.a.raw(), b.im.a.raw(), PREC); z.im = make_val(std::move(r), DEF_PARTIAL);
+        return z;
+    }
+    case Op::Gamma: {
+        if (e.args.size() == 2) {
+            CVal s = sub(0), z = sub(1); Def d = (Def)std::min((int)cval_def(s), (int)cval_def(z));
+            if (d == DEF_NONE) return cval_none();
+            Acb cs, cz, out; cval_to_acb(cs.raw(), s); cval_to_acb(cz.raw(), z);
+            acb_hypgeom_gamma_upper(out.raw(), cs.raw(), cz.raw(), 0, PREC);
+            return cval_from_acb(out.raw(), d);
+        }
+        return unary(acb_gamma);
+    }
+    case Op::GammaInc: case Op::GammaIncReg: case Op::GammaIncLower: case Op::GammaIncLowerReg: {
+        CVal s = sub(0), z = sub(1); Def d = (Def)std::min((int)cval_def(s), (int)cval_def(z));
+        if (d == DEF_NONE) return cval_none();
+        Acb cs, cz, out; cval_to_acb(cs.raw(), s); cval_to_acb(cz.raw(), z);
+        bool upper = (e.op == Op::GammaInc || e.op == Op::GammaIncReg);
+        int reg = (e.op == Op::GammaIncReg || e.op == Op::GammaIncLowerReg) ? 1 : 0;
+        if (upper) acb_hypgeom_gamma_upper(out.raw(), cs.raw(), cz.raw(), reg, PREC);
+        else acb_hypgeom_gamma_lower(out.raw(), cs.raw(), cz.raw(), reg, PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::LnGamma: return unary(acb_hypgeom_lgamma);
+    case Op::Digamma: return unary(acb_digamma);
+    case Op::PolyGamma: {
+        CVal n = sub(0), x = sub(1); Def d = (Def)std::min((int)cval_def(n), (int)cval_def(x));
+        if (d == DEF_NONE) return cval_none();
+        Acb cn, cx, out; cval_to_acb(cn.raw(), n); cval_to_acb(cx.raw(), x);
+        acb_polygamma(out.raw(), cn.raw(), cx.raw(), PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::Zeta: return unary(acb_zeta);
+    case Op::Beta: case Op::BetaInc: case Op::BetaIncReg: {
+        if (e.args.size() == 2) {
+            CVal a = sub(0), b = sub(1); Def d = (Def)std::min((int)cval_def(a), (int)cval_def(b));
+            if (d == DEF_NONE) return cval_none();
+            Acb ca, cb, g1, g2, g3, out; cval_to_acb(ca.raw(), a); cval_to_acb(cb.raw(), b);
+            acb_gamma(g1.raw(), ca.raw(), PREC); acb_gamma(g2.raw(), cb.raw(), PREC);
+            acb_add(g3.raw(), ca.raw(), cb.raw(), PREC); acb_gamma(g3.raw(), g3.raw(), PREC);
+            acb_mul(out.raw(), g1.raw(), g2.raw(), PREC); acb_div(out.raw(), out.raw(), g3.raw(), PREC);
+            return cval_from_acb(out.raw(), d);
+        }
+        CVal x = sub(0), a = sub(1), b = sub(2);
+        Def d = (Def)std::min((int)cval_def(x), (int)std::min((int)cval_def(a), (int)cval_def(b)));
+        if (d == DEF_NONE) return cval_none();
+        Acb cx, ca, cb, out; cval_to_acb(cx.raw(), x); cval_to_acb(ca.raw(), a); cval_to_acb(cb.raw(), b);
+        acb_hypgeom_beta_lower(out.raw(), ca.raw(), cb.raw(), cx.raw(), e.op == Op::BetaIncReg ? 1 : 0, PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::Erf: return unary(acb_hypgeom_erf);
+    case Op::Erfc: return unary(acb_hypgeom_erfc);
+    case Op::Erfi: return unary(acb_hypgeom_erfi);
+    case Op::Si: return unary(acb_hypgeom_si);
+    case Op::Ci: return unary(acb_hypgeom_ci);
+    case Op::Shi: return unary(acb_hypgeom_shi);
+    case Op::Chi: return unary(acb_hypgeom_chi);
+    case Op::Ei: return unary(acb_hypgeom_ei);
+    case Op::ExpIntegralE: {
+        CVal s = sub(0), z = sub(1); Def d = (Def)std::min((int)cval_def(s), (int)cval_def(z));
+        if (d == DEF_NONE) return cval_none();
+        Acb cs, cz, out; cval_to_acb(cs.raw(), s); cval_to_acb(cz.raw(), z);
+        acb_hypgeom_expint(out.raw(), cs.raw(), cz.raw(), PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::Li: {
+        if (e.args.size() == 2) {
+            CVal s = sub(0), x = sub(1); Def d = (Def)std::min((int)cval_def(s), (int)cval_def(x));
+            if (d == DEF_NONE) return cval_none();
+            Acb cs, cx, out; cval_to_acb(cs.raw(), s); cval_to_acb(cx.raw(), x);
+            acb_polylog(out.raw(), cs.raw(), cx.raw(), PREC);
+            return cval_from_acb(out.raw(), d);
+        }
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb a, out; cval_to_acb(a.raw(), x);
+        acb_hypgeom_li(out.raw(), a.raw(), 0, PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::BesselJ: return binary(acb_hypgeom_bessel_j);
+    case Op::BesselY: return binary(acb_hypgeom_bessel_y);
+    case Op::BesselI: return binary(acb_hypgeom_bessel_i);
+    case Op::BesselK: return binary(acb_hypgeom_bessel_k);
+    case Op::AiryAi: case Op::AiryAiP: case Op::AiryBi: case Op::AiryBiP: {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb z, ai, aip, bi, bip; cval_to_acb(z.raw(), x);
+        acb_hypgeom_airy(ai.raw(), aip.raw(), bi.raw(), bip.raw(), z.raw(), PREC);
+        if (e.op == Op::AiryAi) return cval_from_acb(ai.raw(), d);
+        if (e.op == Op::AiryAiP) return cval_from_acb(aip.raw(), d);
+        if (e.op == Op::AiryBi) return cval_from_acb(bi.raw(), d);
+        return cval_from_acb(bip.raw(), d);
+    }
+    case Op::FresnelS: case Op::FresnelC: {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb z, s, c; cval_to_acb(z.raw(), x);
+        acb_hypgeom_fresnel(s.raw(), c.raw(), z.raw(), 1, PREC);
+        return cval_from_acb(e.op == Op::FresnelS ? s.raw() : c.raw(), d);
+    }
+    case Op::EllipticK: return unary(acb_elliptic_k);
+    case Op::EllipticE: return unary(acb_elliptic_e);
+    case Op::EllipticF: case Op::EllipticEInc: {
+        CVal phi = sub(0), m = sub(1); Def d = (Def)std::min((int)cval_def(phi), (int)cval_def(m));
+        if (d == DEF_NONE) return cval_none();
+        Acb cp, cm, out; cval_to_acb(cp.raw(), phi); cval_to_acb(cm.raw(), m);
+        if (e.op == Op::EllipticF) acb_elliptic_f(out.raw(), cp.raw(), cm.raw(), 0, PREC);
+        else acb_elliptic_e_inc(out.raw(), cp.raw(), cm.raw(), 0, PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::EllipticPi: return binary(acb_elliptic_pi);
+    case Op::EllipticPiInc: {
+        CVal n = sub(0), phi = sub(1), m = sub(2);
+        Def d = (Def)std::min((int)cval_def(n), (int)std::min((int)cval_def(phi), (int)cval_def(m)));
+        if (d == DEF_NONE) return cval_none();
+        Acb cn, cp, cm, out; cval_to_acb(cn.raw(), n); cval_to_acb(cp.raw(), phi); cval_to_acb(cm.raw(), m);
+        acb_elliptic_pi_inc(out.raw(), cn.raw(), cp.raw(), cm.raw(), 0, PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::LambertW: {
+        CVal x; long ki = 0; Def d;
+        if (e.args.size() == 2) {
+            CVal k = sub(0); x = sub(1); d = (Def)std::min((int)cval_def(k), (int)cval_def(x));
+            if (d == DEF_NONE) return cval_none();
+            if (!is_exact_si(k.re.a.raw(), ki) || !is_exact_zero(k.im.a.raw())) return cval_none();
+        } else { x = sub(0); d = cval_def(x); if (d == DEF_NONE) return cval_none(); }
+        Acb cx, out; cval_to_acb(cx.raw(), x);
+        fmpz_t kz; fmpz_init(kz); fmpz_set_si(kz, ki);
+        acb_lambertw(out.raw(), cx.raw(), kz, 0, PREC);
+        fmpz_clear(kz);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::Sinc: {
+        CVal x = sub(0); Def d = cval_def(x);
+        if (d == DEF_NONE) return cval_none();
+        Acb z, s, out; cval_to_acb(z.raw(), x);
+        if (acb_is_zero(z.raw())) { CVal one; one.re = make_val(Arb(1.0), d); one.im = make_val(Arb(0.0), d); return one; }
+        acb_sin(s.raw(), z.raw(), PREC); acb_div(out.raw(), s.raw(), z.raw(), PREC);
+        return cval_from_acb(out.raw(), d);
+    }
+    case Op::Number: case Op::Pi: case Op::E: case Op::EulerGamma: case Op::Var:
+        return cval_from_ival(eval_real_impl(e, args));
+    default: {
+        // Complex special function not yet wired to FLINT: return a wide
+        // enclosure (rendered as uncertain) instead of failing the relation.
+        CVal z; z.re = partial_entire(); z.im = partial_entire(); return z;
+    }
+    }
+}
+
 } // namespace
 
-IVal eval_real(const Expr &e, const Args &args) { return eval_real_impl(e, args); }
-Tri eval_bool(const Expr &e, const Args &args) { return eval_bool_impl(e, args); }
+IVal eval_real(const Expr &e, const Args &args) {
+    if (t_eval_cache) return eval_real_impl(e, args);
+    EvalCache cache;
+    t_eval_cache = &cache;
+    IVal v = eval_real_impl(e, args);
+    t_eval_cache = nullptr;
+    return v;
+}
+Tri eval_bool(const Expr &e, const Args &args) {
+    if (t_eval_cache) return eval_bool_impl(e, args);
+    EvalCache cache;
+    t_eval_cache = &cache;
+    Tri v = eval_bool_impl(e, args);
+    t_eval_cache = nullptr;
+    return v;
+}
+CVal eval_complex(const Expr &e, const Args &args) {
+    if (t_eval_cache) return eval_complex_impl(e, args);
+    EvalCache cache;
+    t_eval_cache = &cache;
+    CVal v = eval_complex_impl(e, args);
+    t_eval_cache = nullptr;
+    return v;
+}
 
 } // namespace gp

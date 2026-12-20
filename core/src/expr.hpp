@@ -7,7 +7,7 @@
 namespace gp {
 
 enum class VarId { X = 0, Y, R, Theta, T, M, N };
-enum class ValType { Real, Bool, List, Error };
+enum class ValType { Real, Complex, Bool, List, Error };
 enum class RelationType { Implicit, ExplicitX, ExplicitY, Parametric };
 
 enum class Op {
@@ -24,8 +24,11 @@ enum class Op {
     GammaInc, GammaIncLower, GammaIncReg, GammaIncLowerReg,
     BesselJ, BesselY, BesselI, BesselK,
     AiryAi, AiryAiP, AiryBi, AiryBiP,
-    EllipticK, EllipticE, LambertW,
-    FresnelS, FresnelC, Si, Ci, Shi, Chi, Ei, Li,
+    EllipticK, EllipticE, EllipticEInc, EllipticF, EllipticPi, EllipticPiInc,
+    LambertW,
+    FresnelS, FresnelC, Si, Ci, Shi, Chi, Ei, ExpIntegralE, Li,
+    BetaInc, BetaIncReg,
+    Re, Im, Arg, Conj, ComplexI,
     RankedMin, RankedMax,
     If, Boole,
     BoolConst, Eq, Ne, Lt, Le, Gt, Ge, And, Or, Not,
@@ -82,11 +85,22 @@ struct IVal {
 bool parse_relation(const std::string &source, Relation &out, ParseError &err);
 bool parse_expression_only(const std::string &source, ExprPtr &out, ParseError &err);
 void infer_parametric_t_range(Relation &rel, double xmin, double xmax, double ymin, double ymax);
+// Parameter domains for implicit relations with free parameters (t real,
+// m/n integers). Outputs are conservative/working ranges used by the renderer.
+void infer_implicit_param_info(const Relation &rel, double xmin, double xmax, double ymin, double ymax,
+                               double &t_min, double &t_max,
+                               int &m_min, int &m_max, int &n_min, int &n_max);
 IVal eval_real(const Expr &e, const Args &args);
 Tri eval_bool(const Expr &e, const Args &args);
+struct CVal {
+    IVal re, im;
+};
+CVal eval_complex(const Expr &e, const Args &args);
 bool expr_contains_var(const Expr &e, VarId v);
 bool expr_contains_any_var(const Expr &e);
 bool expr_contains_op(const Expr &e, Op op);
+bool expr_structurally_equal(const Expr &a, const Expr &b);
+void intern_relation(Relation &rel);
 std::string dump_expr(const Expr &e);
 const char *relation_type_name(RelationType t);
 std::string var_name(VarId v);

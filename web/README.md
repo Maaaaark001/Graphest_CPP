@@ -18,6 +18,7 @@
 ```bash
 python run.py --port 8000
 # 浏览器打开 http://127.0.0.1:8000/
+# 或从项目根目录双击 start.bat / 运行 bash start.sh（自动启动并打开浏览器）
 ```
 
 仅看静态界面时也可 `python -m http.server 8000 --directory web`（没有 `/api/*` 会显示未连接）。
@@ -31,17 +32,17 @@ python run.py --port 8000
 | POST | `/api/render`    | 返回透明底 RGBA PNG（alpha = 覆盖率） |
 
 `/api/render` 请求体：`{relation, bounds:[xmin,xmax,ymin,ymax], width, height, ssaa, threads, timeout_ms}`；
-width/height 1..4096，ssaa 1..4，threads 1..32（前端预览用 1，导出对话框可调 1..min(8, hardwareConcurrency)）。
+width/height 1..4096，ssaa 1..4，threads 1..32（前端预览用 min(4, hardwareConcurrency)，导出对话框可调 1..min(8, hardwareConcurrency)）。
 前端把 PNG 的 alpha 通道当作遮罩，用每条关系自己的颜色着色后叠加；视图变化后旧结果直接丢弃，不会错位。
-导出请求使用独立超时 60000ms；预览超时 3000ms。
+预览渲染超时 12000ms（客户端 18000ms），超时返回部分 PNG 时关系行显示「部分结果（计算超时）」；导出渲染超时 60000ms（客户端 65000ms），超时层仍导出并在 toast 中提示。
 
 ## 功能与交互
 
-- 关系列表：颜色（改色本地重着色，无需重新请求）、可见性、线宽 1–4（亚像素偏移实现）、删除、状态、重试。
+- 关系列表：颜色（改色本地重着色，无需重新请求）、可见性（重新勾选立即触发渲染）、线宽 1–4（亚像素偏移实现）、点击表达式行内编辑（Enter/blur 提交并重渲染，Esc 取消）、删除、状态、重试。
 - 输入：Enter 提交；输入时实时 `/api/parse` 校验（消息 + `<mark>` 高亮范围）。
-- 画布：拖拽平移；滚轮以光标为中心缩放（×1.15）；双击或「重置」回到 [-10,10]×[-10,10]；键盘方向键/`+`/`-`/`0`/`g`/`a`。
+- 画布：拖拽平移；滚轮以光标为中心缩放（×1.15）；双击或「重置」回到 [-10,10]×[-10,10]；键盘方向键/`+`/`-`/`0`/`g`/`a`；网格与坐标轴按钮可分别开关网格线/刻度标签与坐标轴。
 - 视图范围面板：xmin/xmax/ymin/ymax 数字输入 + 应用/重置；平移/缩放/重置/打开文档后自动双向同步；Enter 应用。
-- 导出对话框：像素尺寸（1..4096，实时像素数）、XY 范围（校验 xmin<xmax 等）、SSAA 1..4、线程数 1..8、
+- 导出对话框：像素尺寸（1..4096，实时像素数）、XY 范围（校验 xmin<xmax 等）、SSAA 1..4、线程数 1..min(8, hardwareConcurrency)、
   背景（透明/白/深色/当前主题）、包含网格/坐标轴与刻度标签、只导出可见关系；
   实时进度（正在渲染 i/n…）、导出中禁用按钮、可取消、失败可重试；上次设置存入 localStorage。
 - 文档：保存/打开 JSON（关系、颜色、可见性、线宽、视图、主题），localStorage 自动恢复；导出合成画面 PNG。
@@ -58,4 +59,3 @@ python web/tests/mock_server.py 8123 &
 ```
 
 后端未实现时页面仍可打开：状态栏右侧显示「后端未连接」，关系进入 error 状态并可重试。
-

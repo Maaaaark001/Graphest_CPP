@@ -5,12 +5,16 @@ from __future__ import annotations
 import http.client
 import io
 import json
+import re
 import struct
+import sys
 import threading
+import types
 import unittest
 import urllib.error
 import urllib.request
 import zlib
+from contextlib import redirect_stderr
 from pathlib import Path
 
 from backend import core_bridge
@@ -312,6 +316,130 @@ class BackendTests(unittest.TestCase):
                 self.assertLess(stats["pixels_uncertain"], 10)
                 if expect_complete is not None:
                     self.assertEqual(stats["complete"], expect_complete)
+
+    def test_server_timeout_log_is_quiet(self):
+        handler = graphest_server.GraphestHandler
+        dummy = types.SimpleNamespace(server=types.SimpleNamespace(verbose=False))
+        buf = io.StringIO()
+        with redirect_stderr(buf):
+            handler.log_error(dummy, "Request timed out: %r", TimeoutError("timed out"))
+            handler.log_error(dummy, "Connection reset by peer")
+        self.assertEqual(buf.getvalue(), "")
+        dummy.server.verbose = True
+        with redirect_stderr(buf):
+            handler.log_error(dummy, "Request timed out: %r", TimeoutError("timed out"))
+        self.assertIn("[http]", buf.getvalue())
+
+    def test_render_timeout_returns_partial_png(self):
+        status, headers, body = self.post_json("/api/render", {
+            "relation": "sin(x) = cos(y) ∨ x^2 + y^2 = 1",
+            "bounds": [-10, 10, -10, 10], "width": 256, "height": 256,
+            "timeout_ms": 1,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Content-Type"), "image/png")
+        self.assertEqual(headers.get("X-Graphest-Timed-Out"), "1")
+        width, height, _ = decode_png(body)
+        self.assertEqual((width, height), (256, 256))
+
+    def test_examples_markdown_regression(self):
+        fixture = json.loads((ROOT / "tests" / "data" / "examples_md.json").read_text(encoding="utf-8"))
+        items = fixture["items"]
+        self.assertEqual(len(items), 48)
+        # Two upstream examples intentionally describe the empty set.
+        known_empty = {"y = sqrt(x-3) sqrt(1-x)"}
+        for index, item in enumerate(items, 1):
+            relation = item["relation"]
+            with self.subTest(index=index, name=item["name"]):
+                parsed = core_bridge.parse(relation)
+                self.assertTrue(parsed.get("ok"), relation)
+                png, stats = core_bridge.render_png(relation, (-10, 10, -10, 10), 96, 96, 1, 5000, 4)
+                self.assertTrue(png.startswith(b"\x89PNG"))
+                self.assertFalse(stats["timed_out"], "%s timed out" % relation)
+                visible = stats["pixels_true"] + stats["pixels_uncertain"]
+                if relation in known_empty or index == 24:
+                    self.assertEqual(stats["pixels_true"], 0, relation)
+                else:
+                    self.assertGreater(visible, 0, relation)
+
+    def test_free_parameters_and_complex_expressions(self):
+        # Guide example: complex parameterization x + i y = exp(i t).
+        parsed = core_bridge.parse("x + i y = exp(i t)")
+        self.assertTrue(parsed["ok"])
+        self.assertEqual(parsed["type"], "parametric")
+        _, stats = core_bridge.render_png("x + i y = exp(i t)", (-2, 2, -2, 2), 128, 128, 1, 4000, 4)
+        self.assertGreater(stats["pixels_true"], 100)
+        self.assertEqual(stats["pixels_uncertain"], 0)
+        self.assertTrue(stats["complete"])
+
+        # Guide example: integer lattice of discs with modular selection.
+        relation = "(x - 0.3m)^2 + (y - 0.3n)^2 < 0.1^2 ∧ |n| ≤ 5 ∧ mod(m + n, 3) = 0"
+        parsed = core_bridge.parse(relation)
+        self.assertTrue(parsed["ok"])
+        _, stats = core_bridge.render_png(relation, (-3, 3, -2, 2), 96, 96, 1, 4000, 4)
+        self.assertGreater(stats["pixels_true"], 200)
+        self.assertFalse(stats["timed_out"])
+
+        # Existential elimination: y = t with free real t covers the whole plane.
+        _, stats = core_bridge.render_png("y = t", (-2, 2, -2, 2), 64, 64, 1, 4000, 4)
+        self.assertEqual(stats["pixels_true"], 64 * 64)
+        self.assertTrue(stats["complete"])
+
+        # Complex projections and special functions parse and render.
+        for relation in (
+            "y = Re(exp(i x))",
+            "y = Im(exp(i x))",
+            "y = Re(x + i y)",
+            "y = Im(x + i y)",
+            "arg(x + i y) = pi/4",
+            "x + i y = 1 + 2i",
+        ):
+            with self.subTest(relation=relation):
+                parsed = core_bridge.parse(relation)
+                self.assertTrue(parsed["ok"], parsed)
+        for relation in (
+            "y = Re(exp(i x))",
+            "y = Re(x + i y)",
+            "y = Im(~(x + i y))",
+            "y = Gamma(x/4)",
+            "y = BesselJ(0, x)",
+            "y = W(x)",
+            "y = Si(x)",
+        ):
+            with self.subTest(render=relation):
+                png, stats = core_bridge.render_png(relation, (-4, 4, -4, 4), 64, 64, 1, 4000, 2)
+                self.assertTrue(png.startswith(b"\x89PNG"))
+                self.assertFalse(stats["timed_out"])
+                self.assertGreater(stats["pixels_true"], 0, relation)
+
+    def test_upstream_function_coverage_parses(self):
+        relations = [
+            "y = Re(x + i y)", "y = Im(x + i y)", "y = arg(x + i y)", "y = ~(x + i y)",
+            "y = Gamma(x)", "y = logGamma(x)", "y = digamma(x)", "y = psi(x)",
+            "y = psi(1, x)", "y = polygamma(1, x)", "y = zeta(x)", "y = Zeta(x)",
+            "y = Beta(x, 2)", "y = BetaInc(1, 2, x/10)", "y = BetaIncReg(1, 2, x/10)",
+            "y = BesselJ(0, x)", "y = BesselY(0, x)", "y = BesselI(0, x)", "y = BesselK(0, x)",
+            "y = J(0, x)", "y = Y(0, x)", "y = I(0, x)", "y = K(0, x)", "y = K(x/10)",
+            "y = Ai(x)", "y = Bi(x)", "y = Ai'(x)", "y = Bi'(x)",
+            "y = Si(x)", "y = Ci(x)", "y = Shi(x)", "y = Chi(x)", "y = Ei(x)", "y = li(x)",
+            "y = Li(2, x)", "y = W(x)", "y = W(-1, x)", "y = LambertW(x)",
+            "y = erf(x)", "y = erfc(x)", "y = erfi(x)", "y = erfInv(x/3)", "y = erfcInv(x/3)",
+            "y = EllipticK(x/10)", "y = EllipticE(x/10)", "y = EllipticF(x/10, 1/2)",
+            "y = EllipticPi(1/4, x/10)", "y = EllipticPi(1/4, x/10, 1/2)",
+            "y = FresnelS(x)", "y = FresnelC(x)", "y = S(x)", "y = C(x)",
+            "y = En(2, x)", "y = ExpIntegralE(2, x)", "y = sinc(x)",
+            "y = rankedMin([x, 1, 2], 1)", "y = rankedMax([x, 1], 1)",
+            "y = if(x > 0, x, -x)", "y = mod(x, 2)", "y = gcd(floor(x), 6)", "y = lcm(floor(x), 2)",
+            "y = max(x, 0)", "y = min(x, 0)", "y = hypot(x, 2)", "y = atan2(x, 2)",
+            "y = floor(x)", "y = ceil(x)", "y = round(x)", "y = sgn(x)",
+            "y = sqrt(x)", "abs(x) + abs(y) = 1", "y = sin⁻¹(x)", "y = cos⁻¹(x)",
+            "y = tan⁻¹(x)", "y = sec⁻¹(abs(x) + 1)", "y = csc⁻¹(abs(x) + 1)",
+            "y = log(2, abs(x) + 1)", "y = ln(abs(x) + 1)", "y = logΓ(abs(x) + 1)",
+        ]
+        for relation in relations:
+            with self.subTest(relation=relation):
+                parsed = core_bridge.parse(relation)
+                self.assertTrue(parsed.get("ok"), "%s: %s" % (relation, parsed))
 
 
 if __name__ == "__main__":

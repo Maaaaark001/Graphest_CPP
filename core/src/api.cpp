@@ -13,7 +13,7 @@
 using namespace gp;
 
 namespace {
-constexpr const char *kVersion = "0.2.0";
+constexpr const char *kVersion = "0.3.0";
 constexpr const char *kUpstreamCommit = "03e878aa176f141c90af264ba5a3a6a70ce6ff47";
 constexpr const char *kUpstreamVersion = "2.3.1";
 

@@ -196,7 +196,16 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-
   font-family: var(--font-mono); font-size: 12.5px;
   color: var(--ink);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: text; border-radius: 4px; padding: 2px 3px; margin: -2px -3px;
 }
+.rel-text:hover { background: var(--hover, rgba(127, 127, 127, 0.12)); }
+.rel-edit {
+  flex: 1 1 auto; min-width: 0; width: 100%;
+  font-family: var(--font-mono); font-size: 12.5px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--accent); border-radius: 5px;
+  padding: 2px 5px; outline: none; box-shadow: 0 0 0 2px var(--accent-soft, rgba(47, 95, 208, 0.18));
+}
+.dot--warn { background: #d97706; }
 .vis { display: inline-flex; align-items: center; flex: 0 0 auto; cursor: pointer; }
 .vis input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .vis span {

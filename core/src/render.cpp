@@ -70,11 +70,43 @@ bool continuous_on_box(const Expr &e, const Args &args) {
         bounds_d(v.a.raw(), lo, hi);
         return true;
     };
+    if (e.type == ValType::Complex) {
+        if (e.op == Op::ComplexI) return true;
+        if (!all_continuous()) return false;
+        if (e.op == Op::Div || e.op == Op::Sqrt || e.op == Op::Log || e.op == Op::Pow || e.op == Op::RealPow || e.op == Op::LogBase) {
+            CVal z = eval_complex(e, args);
+            return z.re.def == DEF_FULL && z.im.def == DEF_FULL;
+        }
+        return true;
+    }
     switch (e.op) {
     case Op::Number: case Op::Pi: case Op::E: case Op::EulerGamma: case Op::Var:
         return true;
+    case Op::ComplexI:
+        return true;
+    case Op::Re: case Op::Im: case Op::Conj:
+        return all_continuous();
+    case Op::Arg: {
+        if (e.args[0]->type == ValType::Complex) {
+            if (!all_continuous()) return false;
+            CVal z = eval_complex(*e.args[0], args);
+            if (z.re.def == DEF_NONE || z.im.def == DEF_NONE) return false;
+            double rlo, rhi, ilo, ihi;
+            bounds_d(z.re.a.raw(), rlo, rhi); bounds_d(z.im.a.raw(), ilo, ihi);
+            if (!std::isfinite(rlo) || !std::isfinite(rhi) || !std::isfinite(ilo) || !std::isfinite(ihi)) return false;
+            // arg is continuous on C minus the non-positive real axis; boxes in
+            // the open right half-plane or strictly above/below the real axis work.
+            return rlo > 0.0 || ilo > 0.0 || ihi < 0.0;
+        }
+        if (!all_continuous()) return false;
+        IVal v = eval_real(*e.args[0], args);
+        if (v.def != DEF_FULL) return false;
+        double lo, hi; bounds_d(v.a.raw(), lo, hi);
+        return lo > 0.0 || hi < 0.0;
+    }
     case Op::Neg: case Op::Abs: case Op::Sin: case Op::Cos: case Op::Exp: case Op::Atan:
     case Op::Sinh: case Op::Cosh: case Op::Tanh: case Op::Asinh: case Op::Erf: case Op::Erfc: case Op::Erfi: case Op::Sinc:
+    case Op::List:
         return all_continuous();
     case Op::Add: case Op::Sub: case Op::Mul: case Op::Min: case Op::Max: case Op::Hypot:
     case Op::RankedMin: case Op::RankedMax:
@@ -158,6 +190,38 @@ bool continuous_on_box(const Expr &e, const Args &args) {
         if (c == TRI_FALSE) return continuous_on_box(*e.args[2], args);
         return false; // branch boundary inside the box: not known continuous
     }
+    case Op::Floor: case Op::Ceil: case Op::Round: {
+        if (!all_continuous() || e.args.empty() || !e.args[0]) return false;
+        IVal v = eval_real(*e.args[0], args);
+        if (v.def != DEF_FULL) return false;
+        double lo, hi; bounds_d(v.a.raw(), lo, hi);
+        if (!std::isfinite(lo) || !std::isfinite(hi)) return false;
+        if (e.op == Op::Round) { lo += 0.5; hi += 0.5; }
+        double fl = std::floor(lo), fh = std::floor(hi);
+        return fl == fh; // argument does not cross an integer: locally constant
+    }
+    case Op::Sign: {
+        if (!all_continuous() || e.args.empty() || !e.args[0]) return false;
+        IVal v = eval_real(*e.args[0], args);
+        if (v.def != DEF_FULL) return false;
+        double lo, hi; bounds_d(v.a.raw(), lo, hi);
+        return lo > 0.0 || hi < 0.0 || (lo == 0.0 && hi == 0.0);
+    }
+    case Op::Mod: {
+        if (!all_continuous() || e.args.size() != 2 || !e.args[0] || !e.args[1]) return false;
+        IVal den = eval_real(*e.args[1], args);
+        if (den.def != DEF_FULL) return false;
+        double dlo, dhi; bounds_d(den.a.raw(), dlo, dhi);
+        if (!std::isfinite(dlo) || !std::isfinite(dhi) || dlo != dhi || dlo == 0.0) return false;
+        IVal num = eval_real(*e.args[0], args);
+        if (num.def != DEF_FULL) return false;
+        double nlo, nhi; bounds_d(num.a.raw(), nlo, nhi);
+        if (!std::isfinite(nlo) || !std::isfinite(nhi)) return false;
+        double q0 = nlo / dlo, q1 = nhi / dlo;
+        if (q0 > q1) std::swap(q0, q1);
+        // mod(x, d) = x - d*floor(x/d); continuous whenever floor(x/d) is constant.
+        return std::floor(q0) == std::floor(q1);
+    }
     case Op::Pow: {
         if (!continuous_on_box(*e.args[0], args) || !continuous_on_box(*e.args[1], args)) return false;
         long ei;
@@ -169,13 +233,25 @@ bool continuous_on_box(const Expr &e, const Args &args) {
         }
         return positive(*e.args[0]);
     }
-    default: return false;
+    default: {
+        // For the remaining analytic special functions, a real interval that
+        // evaluates full confirms the function is finite on the whole box;
+        // treat it as continuous so IVT can certify crossings.
+        if (e.type == ValType::Real && !e.args.empty()) {
+            if (!all_continuous()) return false;
+            IVal v = eval_real(e, args);
+            return v.def == DEF_FULL;
+        }
+        return false;
+    }
     }
 }
 
 struct ImplicitRenderer {
     Relation &rel;
     const RenderOptions &opt;
+    bool has_fixed_t = false, has_fixed_m = false, has_fixed_n = false;
+    double fixed_t = 0.0, fixed_m = 0.0, fixed_n = 0.0;
     int w = 0, h = 0;
     double xmin = 0, xmax = 0, ymin = 0, ymax = 0, dx = 0, dy = 0;
     double xoff = 0, yoff = 0;
@@ -185,12 +261,21 @@ struct ImplicitRenderer {
     // 0 = uncertain, 1 = true, 2 = false
     std::vector<unsigned char> state;
     std::vector<std::pair<int,int>> pending;
+    std::vector<std::pair<int,int>> unresolved;
     const Expr *explicit_f = nullptr; // f for explicit y = f(x), if applicable
     int nodes_used = 0;
-    static constexpr int MAX_DEPTH = 9;
-    static constexpr int MAX_NODES_PER_PIXEL = 96;
+    int max_nodes = 0;
+    int timeout_ms = 2000;
+    Clock::time_point start_time;
+    static constexpr int MAX_DEPTH = 12;
+    static constexpr int MAX_NODES_PER_PIXEL = 32;
 
-    ImplicitRenderer(Relation &r, const RenderOptions &o) : rel(r), opt(o) {
+    ImplicitRenderer(Relation &r, const RenderOptions &o,
+                     bool ft_flag = false, double ft_value = 0.0,
+                     bool fm_flag = false, double fm_value = 0.0,
+                     bool fn_flag = false, double fn_value = 0.0)
+        : rel(r), opt(o), has_fixed_t(ft_flag), has_fixed_m(fm_flag), has_fixed_n(fn_flag),
+          fixed_t(ft_value), fixed_m(fm_value), fixed_n(fn_value) {
         w = o.width; h = o.height;
         xmin = o.xmin; xmax = o.xmax; ymin = o.ymin; ymax = o.ymax;
         dx = (xmax - xmin) / w; dy = (ymax - ymin) / h;
@@ -205,8 +290,10 @@ struct ImplicitRenderer {
             if (a.op == Op::Var && a.var == VarId::Y) explicit_f = &b;
             else if (b.op == Op::Var && b.var == VarId::Y) explicit_f = &a;
         }
-        int ms = o.timeout_ms > 0 ? o.timeout_ms : 2000;
-        deadline = Clock::now() + std::chrono::milliseconds(ms);
+        timeout_ms = o.timeout_ms > 0 ? o.timeout_ms : 2000;
+        start_time = Clock::now();
+        deadline = start_time + std::chrono::milliseconds(timeout_ms);
+        max_nodes = MAX_NODES_PER_PIXEL;
     }
 
     bool expired() {
@@ -219,11 +306,17 @@ struct ImplicitRenderer {
         Args a; a.has_x = true; a.has_y = true;
         a.x = make_interval(b.x0, b.x1);
         a.y = make_interval(b.y0, b.y1);
+        if (has_fixed_t) { a.has_t = true; a.t = Arb(fixed_t); }
+        if (has_fixed_m) { a.has_m = true; a.m = Arb(fixed_m); }
+        if (has_fixed_n) { a.has_n = true; a.n = Arb(fixed_n); }
         return a;
     }
     Args point_args(double x, double y) const {
         Args a; a.has_x = true; a.has_y = true;
         a.x = Arb(x); a.y = Arb(y);
+        if (has_fixed_t) { a.has_t = true; a.t = Arb(fixed_t); }
+        if (has_fixed_m) { a.has_m = true; a.m = Arb(fixed_m); }
+        if (has_fixed_n) { a.has_n = true; a.n = Arb(fixed_n); }
         return a;
     }
     Tri eval_at(const Expr &e, const Args &a) { ++eval_count; return eval_bool(e, a); }
@@ -263,11 +356,13 @@ struct ImplicitRenderer {
     }
 
     bool signs_at_points(const Expr &eq, const Box &b) {
-        double xs[3] = { b.x0, 0.5 * (b.x0 + b.x1), b.x1 };
-        double ys[3] = { b.y0, 0.5 * (b.y0 + b.y1), b.y1 };
+        double mx = 0.5 * (b.x0 + b.x1), my = 0.5 * (b.y0 + b.y1);
+        double pts[5][2] = {
+            {b.x0, b.y0}, {b.x1, b.y0}, {b.x0, b.y1}, {b.x1, b.y1}, {mx, my}
+        };
         bool neg = false, pos = false;
-        for (double x : xs) for (double y : ys) {
-            int s = eq_sign(eq, x, y);
+        for (auto &p : pts) {
+            int s = eq_sign(eq, p[0], p[1]);
             if (s < 0) neg = true; else if (s > 0) pos = true;
             if (neg && pos) return true;
         }
@@ -305,9 +400,7 @@ struct ImplicitRenderer {
     }
 
     bool sample_true_or_ivt(const Box &b) {
-        double xs[3] = { b.x0, 0.5 * (b.x0 + b.x1), b.x1 };
-        double ys[3] = { b.y0, 0.5 * (b.y0 + b.y1), b.y1 };
-        for (double x : xs) for (double y : ys) if (point_true(x, y)) return true;
+        if (point_true(0.5 * (b.x0 + b.x1), 0.5 * (b.y0 + b.y1))) return true;
         return check_ivt(*rel.ast, b);
     }
 
@@ -330,7 +423,7 @@ struct ImplicitRenderer {
     // Returns 0 = no solution in box, 1 = solution found, 2 = unresolved.
     int refine_box(const Box &b, int depth) {
         if (expired()) return 2;
-        if (++nodes_used > MAX_NODES_PER_PIXEL) return 2;
+        if (++nodes_used > max_nodes) return 2;
         Tri t = eval_at(*rel.ast, box_args(b));
         if (t == TRI_TRUE) return 1;
         if (t == TRI_FALSE) return 0;
@@ -373,7 +466,7 @@ struct ImplicitRenderer {
         int r = refine_box(b, 0);
         if (r == 1) state[idx] = 1;
         else if (r == 0) state[idx] = 2;
-        else state[idx] = 0;
+        else { state[idx] = 0; unresolved.push_back({j, i}); }
     }
 
     void run(RenderResult &res) {
@@ -382,6 +475,32 @@ struct ImplicitRenderer {
             for (auto &p : pending) {
                 if (expired()) break;
                 refine_pixel(p.first, p.second);
+            }
+        }
+        // Cheap relations usually finish the first pixel pass in a few
+        // milliseconds. Give their few remaining boundary pixels a larger
+        // refinement budget (and a short secondary deadline) so isolated
+        // origin/pole/tangent pixels can still be resolved. Expensive
+        // relations keep the smaller budget and stay well inside their
+        // overall time limit.
+        if (!timed_out && !unresolved.empty()) {
+            auto now = Clock::now();
+            double elapsed = std::chrono::duration<double, std::milli>(now - start_time).count();
+            double allowance = std::min(100.0, 0.05 * (double)timeout_ms);
+            if (elapsed < allowance) {
+                auto second_deadline = std::min(deadline, now + std::chrono::milliseconds((long long)std::max(10.0, 0.25 * (double)timeout_ms)));
+                max_nodes = 256;
+                for (auto &p : unresolved) {
+                    if (Clock::now() >= second_deadline) break;
+                    nodes_used = 0;
+                    Box b = world_box(p.first, p.first + 1, p.second, p.second + 1);
+                    int r = refine_box(b, 0);
+                    size_t idx = (size_t)p.second * w + p.first;
+                    if (r == 1) state[idx] = 1;
+                    else if (r == 0) state[idx] = 2;
+                    else state[idx] = 0;
+                }
+                max_nodes = MAX_NODES_PER_PIXEL;
             }
         }
         int nt = 0, nf = 0, nu = 0;
@@ -589,6 +708,69 @@ bool render_relation(Relation &rel, const RenderOptions &opts, RenderResult &out
             r.run(hi, rel.t_min, rel.t_max, 128);
             hi.threads_used = 1;
         }
+    } else if (rel.ast && (expr_contains_var(*rel.ast, VarId::T) || expr_contains_var(*rel.ast, VarId::M) || expr_contains_var(*rel.ast, VarId::N))) {
+        // Implicit relation with free parameters (existential projection).
+        // Integer parameters m/n enumerate the inferred finite integer domain
+        // and each fixed assignment is rendered as an ordinary implicit
+        // relation; the masks are unioned. Real t is sampled (or converted to
+        // a parametric relation earlier by the parser when possible).
+        bool has_t = expr_contains_var(*rel.ast, VarId::T);
+        bool has_m = expr_contains_var(*rel.ast, VarId::M);
+        bool has_n = expr_contains_var(*rel.ast, VarId::N);
+        double t_min = -10.0, t_max = 10.0;
+        int m_min = 0, m_max = 0, n_min = 0, n_max = 0;
+        infer_implicit_param_info(rel, o.xmin, o.xmax, o.ymin, o.ymax, t_min, t_max, m_min, m_max, n_min, n_max);
+        if (!has_m) { m_min = m_max = 0; }
+        if (!has_n) { n_min = n_max = 0; }
+        if (!(std::isfinite(t_min) && std::isfinite(t_max) && t_max > t_min)) { t_min = -10.0; t_max = 10.0; }
+        // Keep the enumeration bounded even for unconstrained integer params.
+        if (m_max - m_min > 64) { m_min = std::max(m_min, -32); m_max = std::min(m_max, 32); }
+        if (n_max - n_min > 64) { n_min = std::max(n_min, -32); n_max = std::min(n_max, 32); }
+        long long combos = (long long)(m_max - m_min + 1) * (long long)(n_max - n_min + 1);
+        int t_samples = has_t ? (combos > 64 ? 8 : 64) : 1;
+        if (combos * t_samples > 8192) t_samples = std::max(1, (int)(8192 / std::max(1LL, combos)));
+        double total_ms = o.timeout_ms > 0 ? o.timeout_ms : 2000;
+        auto deadline = Clock::now() + std::chrono::milliseconds((long long)total_ms);
+        RenderResult acc; bool timed_out = false; uint64_t evals = 0;
+        size_t np = (size_t)o.width * (size_t)o.height;
+        for (int mi = m_min; mi <= m_max && !timed_out; ++mi) {
+            for (int ni = n_min; ni <= n_max && !timed_out; ++ni) {
+                for (int ti = 0; ti < t_samples && !timed_out; ++ti) {
+                    auto now = Clock::now();
+                    if (now >= deadline) { timed_out = true; break; }
+                    int rem = (int)std::max(1.0, std::chrono::duration<double, std::milli>(deadline - now).count());
+                    RenderOptions sub = o; sub.threads = 1; sub.timeout_ms = rem;
+                    double tv = has_t ? t_min + (t_max - t_min) * ((double)ti + 0.5) / (double)t_samples : 0.0;
+                    ImplicitRenderer r(rel, sub, has_t, tv, has_m, (double)mi, has_n, (double)ni);
+                    RenderResult part; r.run(part);
+                    evals += part.eval_count;
+                    if (part.timed_out) timed_out = true;
+                    if (acc.rgba.empty()) {
+                        acc.rgba = std::move(part.rgba);
+                    } else if (part.rgba.size() == acc.rgba.size()) {
+                        for (size_t p = 0; p < np; ++p) {
+                            unsigned char &a = acc.rgba[p * 4 + 3];
+                            unsigned char b = part.rgba[p * 4 + 3];
+                            if (b > a) a = b;
+                        }
+                    }
+                }
+            }
+        }
+        if (acc.rgba.empty()) acc.rgba.assign(np * 4, 0);
+        int nt = 0, nu = 0;
+        for (size_t p = 0; p < np; ++p) {
+            unsigned char a = acc.rgba[p * 4 + 3];
+            if (a == 255) ++nt; else if (a == 105) ++nu;
+        }
+        acc.width = o.width; acc.height = o.height; acc.pixels = (int)np;
+        acc.pixels_true = nt; acc.pixels_uncertain = nu;
+        acc.pixels_complete = (int)np - nu;
+        acc.complete = (nu == 0) && !timed_out;
+        acc.eval_count = evals; acc.timed_out = timed_out;
+        acc.type = relation_type_name(rel.type);
+        acc.t_min = t_min; acc.t_max = t_max; acc.threads_used = 1;
+        hi = std::move(acc);
     } else {
         long long px = (long long)o.width * o.height;
         if (threads > 1 && o.height >= threads * 4 && px >= 4096) {

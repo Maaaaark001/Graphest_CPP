@@ -38,10 +38,14 @@
   const RENDER_DEBOUNCE_MS = 120;   // re-render this long after pan/zoom stops
   const PARSE_DEBOUNCE_MS = 300;
   const PARSE_TIMEOUT_MS = 8000;
-  const RENDER_TIMEOUT_MS = 3000;
+  // The client timeout always stays a little above the native render budget so
+  // the core can return its partial (timeout) image instead of an HTTP error.
+  const PREVIEW_RENDER_TIMEOUT_MS = 12000;
+  const PREVIEW_CLIENT_TIMEOUT_MS = 18000;
   const ZOOM_FACTOR = 1.15;
   const DPR_CAP = 2;
-  const EXPORT_TIMEOUT_MS = 60000;  // export requests get their own, longer timeout
+  const EXPORT_RENDER_TIMEOUT_MS = 60000;  // export requests get their own, longer timeout
+  const EXPORT_TIMEOUT_MS = 65000;
   const EXPORT_CONCURRENCY = 2;     // parallel export renders, keeps the UI responsive
   const EXPORT_SETTINGS_KEY = 'graphest.web.export.v1';
   const STORAGE_KEY = 'graphest.web.doc.v1';
@@ -231,7 +235,7 @@
     g.lineWidth = 1;
     g.font = fs(11) + 'px ' + MONO;
     // minor grid
-    if (minor) {
+    if (minor && opts.showGrid !== false) {
       g.strokeStyle = colors['--grid-minor'];
       g.beginPath();
       for (let x = Math.ceil(v.xmin / minor) * minor; x <= v.xmax + 1e-9; x += minor) {
@@ -248,17 +252,24 @@
     g.strokeStyle = colors['--grid-major'];
     g.beginPath();
     const xs = [], ys = [];
-    for (let x = Math.ceil(v.xmin / step) * step; x <= v.xmax + 1e-9; x += step) {
-      const sx = Math.round(mapX(x)) + 0.5;
-      xs.push(x);
-      g.moveTo(sx, 0); g.lineTo(sx, h);
+    const showGrid = opts.showGrid !== false;
+    if (showGrid) {
+      for (let x = Math.ceil(v.xmin / step) * step; x <= v.xmax + 1e-9; x += step) {
+        const sx = Math.round(mapX(x)) + 0.5;
+        xs.push(x);
+        g.moveTo(sx, 0); g.lineTo(sx, h);
+      }
+      for (let y = Math.ceil(v.ymin / step) * step; y <= v.ymax + 1e-9; y += step) {
+        const sy = Math.round(mapY(y)) + 0.5;
+        ys.push(y);
+        g.moveTo(0, sy); g.lineTo(w, sy);
+      }
+      g.stroke();
     }
-    for (let y = Math.ceil(v.ymin / step) * step; y <= v.ymax + 1e-9; y += step) {
-      const sy = Math.round(mapY(y)) + 0.5;
-      ys.push(y);
-      g.moveTo(0, sy); g.lineTo(w, sy);
+    if (!showGrid && opts.showAxes === false) {
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      return;
     }
-    g.stroke();
     drawAxes(g, w, h, v, colors, xs, ys, opts);
   }
 
@@ -297,24 +308,26 @@
       g.textAlign = 'center'; g.textBaseline = 'top';
       g.fillText('y', axX + 9 * scale, 4 * scale);
     }
-    // tick labels along both axes
-    g.font = fs(10.5) + 'px ' + MONO;
-    g.fillStyle = colors['--muted'];
-    g.textAlign = 'center';
-    const labelAbove = axY > h - 26 * scale; // axis pinned to bottom edge: labels above the line
-    for (const x of xs) {
-      const sx = mapX(x);
-      const ly = clamp(xIn ? axY + 6 * scale : (y0 < 0 ? 4 : h - 16 * scale), 4, h - 16 * scale);
-      g.textBaseline = labelAbove ? 'bottom' : 'top';
-      g.fillText(fmt(x), sx, xIn ? (labelAbove ? ly - 0 : ly) : ly);
-    }
-    g.textAlign = 'right';
-    const labelLeft = axX < 26 * scale;
-    for (const y of ys) {
-      const sy = mapY(y);
-      const lx = clamp(yIn ? axX - 6 * scale : (x0 < 0 ? w - 4 : 4), 16, w - 4);
-      g.textBaseline = 'middle';
-      g.fillText(fmt(y), yIn ? (labelLeft ? lx + 0 : lx) : lx, sy);
+    if (opts.showGrid !== false) {
+      // tick labels along both axes
+      g.font = fs(10.5) + 'px ' + MONO;
+      g.fillStyle = colors['--muted'];
+      g.textAlign = 'center';
+      const labelAbove = axY > h - 26 * scale; // axis pinned to bottom edge: labels above the line
+      for (const x of xs) {
+        const sx = mapX(x);
+        const ly = clamp(xIn ? axY + 6 * scale : (y0 < 0 ? 4 : h - 16 * scale), 4, h - 16 * scale);
+        g.textBaseline = labelAbove ? 'bottom' : 'top';
+        g.fillText(fmt(x), sx, xIn ? (labelAbove ? ly - 0 : ly) : ly);
+      }
+      g.textAlign = 'right';
+      const labelLeft = axX < 26 * scale;
+      for (const y of ys) {
+        const sy = mapY(y);
+        const lx = clamp(yIn ? axX - 6 * scale : (x0 < 0 ? w - 4 : 4), 16, w - 4);
+        g.textBaseline = 'middle';
+        g.fillText(fmt(y), yIn ? (labelLeft ? lx + 0 : lx) : lx, sy);
+      }
     }
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   }
@@ -385,6 +398,7 @@
     const seq = (rel.renderSeq = (rel.renderSeq || 0) + 1);
     const viewAtRequest = { ...state.view };
     rel.status = 'rendering';
+    rel.partial = false;
     rel.error = null;
     updateRow(rel);
     updateRenderPill();
@@ -392,15 +406,15 @@
       const res = await request(API.render, {
         method: 'POST',
         signal: ctrl.signal,
-        timeoutMs: RENDER_TIMEOUT_MS,
+        timeoutMs: PREVIEW_CLIENT_TIMEOUT_MS,
         body: {
           relation: rel.relation,
           bounds: [viewAtRequest.xmin, viewAtRequest.xmax, viewAtRequest.ymin, viewAtRequest.ymax],
           width: cssW,
           height: cssH,
           ssaa: 1,
-          threads: 1, // previews stay light; exports may raise this in the dialog
-          timeout_ms: RENDER_TIMEOUT_MS,
+          threads: Math.min(4, maxThreads()), // previews use a modest thread budget; exports can raise it
+          timeout_ms: PREVIEW_RENDER_TIMEOUT_MS,
         },
       });
       const ct = res.headers.get('content-type') || '';
@@ -418,11 +432,13 @@
       if (!sameView(viewAtRequest, state.view)) return;        // view moved: drop, do not misdraw
       tintRelation(rel, img);
       rel.status = 'ok';
+      rel.partial = res.headers.get('X-Graphest-Timed-Out') === '1';
       rel.error = null;
     } catch (err) {
       if (err && err.cancelled) return;            // aborted because a newer render won
       if (rel.controller === ctrl) rel.controller = null;
       rel.status = 'error';
+      rel.partial = false;
       rel.error = err && err.message ? err.message : String(err);
     }
     updateRow(rel);
@@ -496,12 +512,15 @@
     }
   }
 
-  async function runParse(text) {
+  async function runParse(text, opts) {
+    opts = opts || {};
     const relation = (text || '').trim();
     if (!relation) {
-      state.parse = { text: '', ok: false, type: null, error: null };
-      setParseStatus({ ok: null });
-      return;
+      if (!opts.silent) {
+        state.parse = { text: '', ok: false, type: null, error: null };
+        setParseStatus({ ok: null });
+      }
+      return { ok: false, type: null, error: null };
     }
     if (parseController) {
       parseController.superseded = true;
@@ -517,19 +536,30 @@
         body: { relation },
       });
       const data = await res.json();
-      if (parseController !== ctrl) return; // superseded by newer input
+      if (parseController !== ctrl) return null; // superseded by newer input
       if (data && data.ok) {
-        state.parse = { text: relation, ok: true, type: data.type, error: null };
-        setParseStatus({ ok: true, type: data.type });
+        if (!opts.silent) {
+          state.parse = { text: relation, ok: true, type: data.type, error: null };
+          setParseStatus({ ok: true, type: data.type });
+        }
+        return { ok: true, type: data.type, error: null };
       } else {
-        state.parse = { text: relation, ok: false, type: null, error: (data && data.error) || {} };
-        setParseStatus({ ok: false, error: (data && data.error) || {} });
+        const error = (data && data.error) || {};
+        if (!opts.silent) {
+          state.parse = { text: relation, ok: false, type: null, error };
+          setParseStatus({ ok: false, error });
+        }
+        return { ok: false, type: null, error };
       }
     } catch (err) {
-      if (parseController !== ctrl) return;
-      if (err && err.cancelled) return; // superseded
-      state.parse = { text: relation, ok: false, type: null, error: { message: err.message } };
-      setParseStatus({ ok: false, error: { message: err.message } });
+      if (parseController !== ctrl) return null;
+      if (err && err.cancelled) return null; // superseded
+      const error = { message: err.message };
+      if (!opts.silent) {
+        state.parse = { text: relation, ok: false, type: null, error };
+        setParseStatus({ ok: false, error });
+      }
+      return { ok: false, type: null, error };
     }
   }
 
@@ -575,7 +605,7 @@
     const text = document.createElement('code');
     text.className = 'rel-text';
     text.textContent = rel.relation; // textContent: no HTML injection
-    text.title = rel.relation;
+    text.title = '点击编辑：' + rel.relation;
     top.appendChild(text);
 
     const vis = document.createElement('label');
@@ -640,6 +670,7 @@
       visible: true,
       thickness: 1,
       status: 'idle',
+      partial: false,
       error: null,
       bitmap: null,
       source: null,
@@ -659,11 +690,11 @@
   function updateRow(rel) {
     if (!rel.el) return;
     const dot = rel.dotEl;
-    dot.className = 'dot' + (rel.status === 'ok' ? ' dot--ok' : rel.status === 'error' ? ' dot--error' : rel.status === 'rendering' ? ' dot--rendering' : '');
+    dot.className = 'dot' + (rel.status === 'ok' ? (rel.partial ? ' dot--warn' : ' dot--ok') : rel.status === 'error' ? ' dot--error' : rel.status === 'rendering' ? ' dot--rendering' : '');
     const t = rel.statusEl;
     t.className = 'rel-status-text' + (rel.status === 'error' ? ' err' : '');
     if (rel.status === 'rendering') t.textContent = '正在渲染…';
-    else if (rel.status === 'ok') t.textContent = '已完成';
+    else if (rel.status === 'ok') t.textContent = rel.partial ? '部分结果（计算超时）' : '已完成';
     else if (rel.status === 'error') t.textContent = rel.error || '渲染失败';
     else t.textContent = rel.visible ? '待渲染' : '已隐藏';
     rel.retryEl.hidden = rel.status !== 'error';
@@ -681,12 +712,16 @@
     if (!rel.visible) {
       if (rel.controller) { rel.controller.abort(); rel.controller = null; }
       rel.status = 'idle';
+      rel.partial = false;
       rel.bitmap = null;
+      rel.source = null;
+      rel.tintBounds = null;
     }
     updateRow(rel);
     drawScene();
     updateRenderPill();
     scheduleSave();
+    if (rel.visible) renderRelation(rel);
   }
 
   function setThickness(rel, t) {
@@ -710,6 +745,66 @@
     return state.relations.find((r) => String(r.id) === String(id)) || null;
   }
 
+  // Inline editing: click the relation text, commit with Enter/blur, cancel
+  // with Escape. A successfully parsed edit is persisted and re-rendered.
+  function startEditRelation(rel) {
+    if (!rel.el || rel.el.querySelector('.rel-edit')) return;
+    const code = rel.el.querySelector('.rel-text');
+    if (!code) return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'rel-edit';
+    input.value = rel.relation;
+    input.setAttribute('aria-label', '编辑关系 ' + rel.relation);
+    input.spellcheck = false;
+    code.hidden = true;
+    code.parentNode.insertBefore(input, code);
+    input.focus();
+    input.select();
+    let finished = false;
+    const close = () => {
+      if (input.parentNode) input.parentNode.removeChild(input);
+      code.hidden = false;
+    };
+    const cancel = () => {
+      if (finished) return;
+      finished = true;
+      close();
+    };
+    const commit = async () => {
+      if (finished) return;
+      const next = input.value.trim();
+      if (!next || next === rel.relation) { cancel(); return; }
+      finished = true;
+      input.disabled = true;
+      const result = await runParse(next, { silent: true });
+      if (!result || !result.ok) {
+        close();
+        toast('关系有误：' + ((result && result.error && result.error.message) || '解析失败'));
+        return;
+      }
+      close();
+      rel.relation = next;
+      code.textContent = next;
+      code.title = '点击编辑：' + next;
+      const del = rel.el.querySelector('.del');
+      if (del) del.setAttribute('aria-label', '删除关系 ' + next);
+      rel.bitmap = null;
+      rel.source = null;
+      rel.tintBounds = null;
+      rel.partial = false;
+      rel.error = null;
+      rel.status = 'idle';
+      if (rel.visible) renderRelation(rel); else drawScene();
+      scheduleSave();
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+    });
+    input.addEventListener('blur', () => { if (!finished) commit(); });
+  }
+
   function bindRelationList() {
     const list = $('relation-list');
     list.addEventListener('click', (e) => {
@@ -718,6 +813,7 @@
       const rel = relById(li.dataset.id);
       if (!rel) return;
       if (e.target.closest('.del')) { deleteRelation(rel); return; }
+      if (e.target.closest('.rel-text')) { startEditRelation(rel); return; }
       if (e.target.closest('.retry-btn')) { renderRelation(rel); }
     });
     list.addEventListener('change', (e) => {
@@ -1313,6 +1409,7 @@
     updateExportButtons();
     setExportProgress(0, rels.length, '正在渲染 0/' + rels.length + '…');
     const errors = [];
+    const warnings = [];
     let done = 0;
 
     async function renderOne(rel, index) {
@@ -1330,7 +1427,7 @@
             height: H,
             ssaa: settings.ssaa,
             threads: settings.threads,
-            timeout_ms: EXPORT_TIMEOUT_MS,
+            timeout_ms: EXPORT_RENDER_TIMEOUT_MS,
           },
         });
         const ct = res.headers.get('content-type') || '';
@@ -1343,6 +1440,7 @@
           throw new ApiError(msg, res.status);
         }
         const img = await loadImage(await res.blob());
+        if (res.headers.get('X-Graphest-Timed-Out') === '1') warnings.push(rel.relation);
         // alpha mask (uncertain coverage included) tinted with the relation colour
         const tinted = tintToCanvas(img, W, H, rel.color);
         drawRelationBitmap({ bitmap: tinted, thickness: rel.thickness }, g, W, H, scale);
@@ -1393,7 +1491,7 @@
       const pad = (n) => String(n).padStart(2, '0');
       const name = 'graphest-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.png';
       download(name, blob);
-      toast('已导出 ' + name + '（' + W + '×' + H + '）');
+      toast('已导出 ' + name + '（' + W + '×' + H + '）' + (warnings.length ? '，' + warnings.length + ' 条为超时部分结果' : ''));
       $('export-modal').hidden = true;
     }, 'image/png');
   }

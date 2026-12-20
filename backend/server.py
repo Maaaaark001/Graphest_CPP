@@ -67,9 +67,9 @@ class GraphestHTTPServer(ThreadingHTTPServer):
 
 
 class GraphestHandler(BaseHTTPRequestHandler):
-    server_version = "Graphest/0.1"
+    server_version = "Graphest/0.3"
     protocol_version = "HTTP/1.1"
-    timeout = 65  # close idle keep-alive sockets instead of pinning threads forever
+    timeout = 30  # close idle keep-alive sockets instead of pinning threads forever
     server: GraphestHTTPServer
 
     def log_message(self, fmt: str, *args: Any) -> None:
@@ -77,7 +77,17 @@ class GraphestHandler(BaseHTTPRequestHandler):
             sys.stderr.write("[http] " + (fmt % args) + "\n")
 
     def log_error(self, fmt: str, *args: Any) -> None:
-        sys.stderr.write("[http] " + (fmt % args) + "\n")
+        message = fmt % args
+        # Browsers keep idle keep-alive sockets open and then drop them without
+        # notice; http.server reports that as "Request timed out". It is normal
+        # client behaviour, not a server error, so never print it unless the
+        # operator explicitly asked for verbose logging.
+        noisy = ("Request timed out" in message or "timed out" in message
+                 or "Connection" in message or "Broken pipe" in message
+                 or "reset by peer" in message)
+        if noisy and not getattr(self.server, "verbose", False):
+            return
+        sys.stderr.write("[http] " + message + "\n")
 
     # -- response helpers -------------------------------------------------
     def _send_bytes(self, status: int, body: bytes, content_type: str, extra: Optional[Dict[str, str]] = None) -> None:
@@ -127,6 +137,26 @@ class GraphestHandler(BaseHTTPRequestHandler):
             raise ValueError("JSON body must be an object")
         return data
 
+    def _drain_body(self) -> None:
+        """Consume an unread request body so keep-alive stays in sync."""
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None:
+            return
+        try:
+            length = int(raw_len)
+        except ValueError:
+            self.close_connection = True
+            return
+        if length <= 0:
+            return
+        if length > MAX_BODY_BYTES:
+            self.close_connection = True
+            return
+        try:
+            self.rfile.read(length)
+        except OSError:
+            self.close_connection = True
+
     # -- routing -----------------------------------------------------------
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
@@ -149,8 +179,10 @@ class GraphestHandler(BaseHTTPRequestHandler):
         elif path == "/api/render":
             self._handle_render()
         elif path.startswith("/api/"):
+            self._drain_body()
             self._send_api_error(404, "unknown API endpoint")
         else:
+            self._drain_body()
             self._send_api_error(405, "method not allowed")
 
     # -- static files ------------------------------------------------------
