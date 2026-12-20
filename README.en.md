@@ -168,6 +168,7 @@ python scripts/track_upstream.py check --proxy http://127.0.0.1:7897
 
 ## Documentation and License
 
+- [docs/KERNEL_PRINCIPLES_ZH.md](docs/KERNEL_PRINCIPLES_ZH.md): kernel principles report in Chinese (why Graphest plots reliably).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): core algorithms, domain handling, API, and frontend rendering pipeline.
 - [docs/UPSTREAM.md](docs/UPSTREAM.md): upstream module mapping and rolling update workflow.
 - [web/README.md](web/README.md): frontend interaction and development details.

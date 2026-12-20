@@ -168,6 +168,7 @@ python scripts/track_upstream.py check --proxy http://127.0.0.1:7897
 
 ## 文档与许可
 
+- [docs/KERNEL_PRINCIPLES_ZH.md](docs/KERNEL_PRINCIPLES_ZH.md)：内核原理报告（为什么 Graphest 能可信地绘图）。
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：内核算法、域处理、API 与前端渲染管线。
 - [docs/UPSTREAM.md](docs/UPSTREAM.md)：上游模块映射、滚动更新流程。
 - [web/README.md](web/README.md)：前端交互与开发细节。
