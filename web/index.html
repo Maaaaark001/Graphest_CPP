@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang='zh-CN' data-theme='light'>
+<head>
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1'>
+  <title>可靠函数作图器 · Graphest Web</title>
+  <link rel='icon' type='image/svg+xml' href='./favicon.svg'>
+  <link rel='stylesheet' href='./styles.css'>
+  <script src='./app.js' defer></script>
+</head>
+<body>
+  <a class='skip-link' href='#graph'>跳到画布</a>
+  <header class='toolbar'>
+    <div class='brand'>
+      <svg class='brand-mark' viewBox='0 0 24 24' aria-hidden='true'><path d='M3 17 L9 7 L13 13 L17 5 L21 17' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>
+      <div class='brand-text'>
+        <h1>可靠函数作图器</h1>
+        <span class='brand-sub'>Graphest Web</span>
+      </div>
+    </div>
+    <div class='toolbar-actions'>
+      <button type='button' class='tool-btn' id='btn-add' title='添加关系（也可在左侧输入）' aria-label='添加关系'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M8 3v10M3 8h10' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round'/></svg><span>添加</span>
+      </button>
+      <button type='button' class='tool-btn rail-toggle' id='btn-rail' title='显示/隐藏关系栏' aria-label='显示或隐藏关系栏' aria-expanded='true' aria-controls='rail'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M2 3h12M2 8h12M2 13h12' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round'/></svg><span class='rail-toggle-text'>关系栏</span>
+      </button>
+      <span class='tool-sep' aria-hidden='true'></span>
+      <button type='button' class='tool-btn' id='btn-reset' title='重置视图到 [-10, 10] × [-10, 10]' aria-label='重置视图'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M8 2v12M2 8h12' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linecap='round'/><circle cx='8' cy='8' r='4.4' fill='none' stroke='currentColor' stroke-width='1.3'/></svg><span>重置</span>
+      </button>
+      <button type='button' class='tool-btn' id='btn-zoom-in' title='放大（视图中心）' aria-label='放大'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><circle cx='7' cy='7' r='4.4' fill='none' stroke='currentColor' stroke-width='1.5'/><path d='M10.4 10.4L14 14M7 5.2v3.6M5.2 7h3.6' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round'/></svg>
+      </button>
+      <button type='button' class='tool-btn' id='btn-zoom-out' title='缩小（视图中心）' aria-label='缩小'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><circle cx='7' cy='7' r='4.4' fill='none' stroke='currentColor' stroke-width='1.5'/><path d='M10.4 10.4L14 14M5.2 7h4.4' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round'/></svg>
+      </button>
+      <span class='tool-sep' aria-hidden='true'></span>
+      <button type='button' class='tool-btn toggle' id='btn-grid' title='显示/隐藏网格' aria-label='切换网格' aria-pressed='true'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M2 2h12v12H2zM2 6h12M2 10h12M6 2v12M10 2v12' fill='none' stroke='currentColor' stroke-width='1.3'/></svg><span>网格</span>
+      </button>
+      <button type='button' class='tool-btn toggle' id='btn-axes' title='显示/隐藏坐标轴' aria-label='切换坐标轴' aria-pressed='true'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M2 14L14 2M6 14h8M14 6v8' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linecap='round'/></svg><span>坐标轴</span>
+      </button>
+      <span class='tool-sep' aria-hidden='true'></span>
+      <button type='button' class='tool-btn' id='btn-save' title='保存文档为 JSON 文件' aria-label='保存文档'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M3 2h7l3 3v9H3zM3 6h10M10 2v3h3' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linejoin='round'/></svg><span>保存</span>
+      </button>
+      <button type='button' class='tool-btn' id='btn-open' title='打开文档 JSON 文件' aria-label='打开文档'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M2 4h4l1.5 2H14V12H2zM2 12h12' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linejoin='round'/></svg><span>打开</span>
+      </button>
+      <button type='button' class='tool-btn' id='btn-export' title='导出当前画面为 PNG' aria-label='导出 PNG'>
+        <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M8 2v8M5 6.5 8 9.5l3-3M3 13h10' fill='none' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg><span>导出</span>
+      </button>
+      <span class='tool-sep' aria-hidden='true'></span>
+      <button type='button' class='tool-btn theme-btn' id='btn-theme' title='切换亮/暗主题' aria-label='切换主题'>
+        <svg class='icon-sun' viewBox='0 0 16 16' aria-hidden='true'><circle cx='8' cy='8' r='3.4' fill='none' stroke='currentColor' stroke-width='1.4'/><path d='M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4' fill='none' stroke='currentColor' stroke-width='1.4' stroke-linecap='round'/></svg>
+        <svg class='icon-moon' viewBox='0 0 16 16' aria-hidden='true'><path d='M13.5 9.2A5.6 5.6 0 0 1 6.8 2.5a5.6 5.6 0 1 0 6.7 6.7z' fill='none' stroke='currentColor' stroke-width='1.4' stroke-linejoin='round'/></svg>
+      </button>
+    </div>
+  </header>
+  <div class='layout'>
+    <aside class='rail' id='rail' aria-label='关系输入与列表'>
+      <section class='rail-block'>
+        <label class='block-label' for='relation-input'>关系</label>
+        <input id='relation-input' class='relation-input' type='text' autocomplete='off' spellcheck='false' placeholder='例如 y = sin(x) · x^2 + y^2 = 1 · r = 1 · x = cos(t) ∧ y = sin(t)' aria-describedby='parse-status'>
+        <div id='parse-status' class='parse-status' role='status' aria-live='polite'></div>
+        <div class='input-actions'>
+          <button type='button' class='primary-btn' id='add-btn'>添加</button>
+          <button type='button' class='ghost-btn' id='clear-btn'>清空</button>
+        </div>
+        <div class='examples-block'>
+          <label class='block-label' for='examples-select'>示例</label>
+          <select id='examples-select' class='examples-select'></select>
+        </div>
+      </section>
+      <section class='rail-block rail-block--list'>
+        <h2 class='block-label'>关系列表 <span class='count-badge' id='rel-count'>0</span></h2>
+        <ul class='relation-list' id='relation-list'></ul>
+        <p class='rail-empty' id='rail-empty' hidden>还没有关系。在上方输入一个数学关系，例如 <code>y = sin(x)</code>。</p>
+      </section>
+    </aside>
+    <main class='stage'>
+      <div class='canvas-wrap' id='canvas-wrap'>
+        <canvas id='graph' role='img' aria-label='函数图像画布：拖拽平移，滚轮缩放，双击重置视图'></canvas>
+        <div class='render-pill' id='render-pill' role='status' aria-live='polite' hidden>
+          <span class='pill-dot' aria-hidden='true'></span><span id='render-pill-text'>正在渲染…</span>
+        </div>
+      </div>
+      <div class='statusbar'>
+        <span class='status-item' id='view-readout'></span>
+        <span class='status-item status-item--cursor' id='cursor-readout' aria-hidden='true'></span>
+        <span class='status-item' id='render-status'></span>
+        <span class='status-item status-item--right' id='backend-readout'></span>
+      </div>
+    </main>
+  </div>
+  <input type='file' id='doc-file' accept='application/json,.json' hidden>
+  <div class='sr-only' id='live-region' role='status' aria-live='polite'></div>
+</body>
+</html>

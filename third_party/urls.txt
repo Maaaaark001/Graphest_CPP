@@ -1,0 +1,9 @@
+# MSYS2 UCRT64 packages unpacked into third_party/msys2_local/ucrt64
+# (mirror base: https://mirrors.aliyun.com/msys2/mingw/ucrt64/)
+https://mirrors.aliyun.com/msys2/mingw/ucrt64/mingw-w64-ucrt-x86_64-flint-3.6.0-3-any.pkg.tar.zst
+https://mirrors.aliyun.com/msys2/mingw/ucrt64/mingw-w64-ucrt-x86_64-openblas-0.3.34-1-any.pkg.tar.zst
+https://mirrors.aliyun.com/msys2/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgfortran-16.2.0-6-any.pkg.tar.zst
+https://mirrors.aliyun.com/msys2/mingw/ucrt64/mingw-w64-ucrt-x86_64-libquadmath-16.2.0-6-any.pkg.tar.zst
+https://mirrors.aliyun.com/msys2/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgcc-16.2.0-6-any.pkg.tar.zst
+# Additional runtime DLLs copied from the local C:/msys64/ucrt64 installation:
+# libstdc++-6.dll, zlib1.dll, libgmp-10.dll, libmpfr-6.dll, libgomp-1.dll, libwinpthread-1.dll

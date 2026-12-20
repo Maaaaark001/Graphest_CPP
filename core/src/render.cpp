@@ -1,0 +1,520 @@
+#include "render.hpp"
+#include "arb_util.hpp"
+#include <zlib.h>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <limits>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace gp {
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+void put_be32(std::vector<unsigned char> &v, uint32_t x) {
+    v.push_back((unsigned char)(x >> 24)); v.push_back((unsigned char)(x >> 16));
+    v.push_back((unsigned char)(x >> 8)); v.push_back((unsigned char)x);
+}
+void add_chunk(std::vector<unsigned char> &png, const char type[4], const unsigned char *data, size_t len) {
+    put_be32(png, (uint32_t)len);
+    size_t pos = png.size();
+    png.insert(png.end(), type, type + 4);
+    if (len) png.insert(png.end(), data, data + len);
+    uLong crc = crc32(0L, Z_NULL, 0);
+    crc = crc32(crc, png.data() + pos, (uInt)(len + 4));
+    put_be32(png, (uint32_t)crc);
+}
+
+struct Box { double x0, x1, y0, y1; };
+
+std::vector<const Expr *> flatten_and(const Expr &e) {
+    std::vector<const Expr *> out;
+    std::function<void(const Expr &)> rec = [&](const Expr &x) {
+        if (x.op == Op::And) { rec(*x.args[0]); rec(*x.args[1]); }
+        else out.push_back(&x);
+    };
+    rec(e);
+    return out;
+}
+
+bool continuous_on_box(const Expr &e, const Args &args) {
+    auto all_continuous = [&]() { for (auto &a : e.args) if (!a || !continuous_on_box(*a, args)) return false; return true; };
+    auto positive = [&](const Expr &x) {
+        IVal v = eval_real(x, args);
+        if (v.def != DEF_FULL) return false;
+        double lo, hi; bounds_d(v.a.raw(), lo, hi);
+        return lo > 0.0;
+    };
+    auto nonneg = [&](const Expr &x) {
+        IVal v = eval_real(x, args);
+        if (v.def != DEF_FULL) return false;
+        return arb_is_nonnegative(v.a.raw()) != 0;
+    };
+    auto nonzero = [&](const Expr &x) {
+        IVal v = eval_real(x, args);
+        return v.def == DEF_FULL && !contains_zero(v.a.raw());
+    };
+    switch (e.op) {
+    case Op::Number: case Op::Pi: case Op::E: case Op::EulerGamma: case Op::Var:
+        return true;
+    case Op::Neg: case Op::Abs: case Op::Sin: case Op::Cos: case Op::Exp: case Op::Atan:
+    case Op::Sinh: case Op::Cosh: case Op::Tanh: case Op::Asinh: case Op::Erf: case Op::Erfc: case Op::Erfi: case Op::Sinc:
+        return all_continuous();
+    case Op::Add: case Op::Sub: case Op::Mul: case Op::Min: case Op::Max: case Op::Hypot:
+        return all_continuous();
+    case Op::Div:
+        return all_continuous() && nonzero(*e.args[1]);
+    case Op::Sqrt:
+        return continuous_on_box(*e.args[0], args) && nonneg(*e.args[0]);
+    case Op::Log:
+        return continuous_on_box(*e.args[0], args) && positive(*e.args[0]);
+    case Op::Tan: {
+        IVal x = eval_real(*e.args[0], args);
+        Arb c; arb_cos(c.raw(), x.a.raw(), PREC);
+        return x.def == DEF_FULL && arb_valid(c.raw()) && !contains_zero(c.raw());
+    }
+    case Op::Cot: {
+        IVal x = eval_real(*e.args[0], args);
+        Arb s; arb_sin(s.raw(), x.a.raw(), PREC);
+        return x.def == DEF_FULL && arb_valid(s.raw()) && !contains_zero(s.raw());
+    }
+    case Op::Sec: {
+        IVal x = eval_real(*e.args[0], args);
+        Arb c; arb_cos(c.raw(), x.a.raw(), PREC);
+        return x.def == DEF_FULL && arb_valid(c.raw()) && !contains_zero(c.raw());
+    }
+    case Op::Csc: {
+        IVal x = eval_real(*e.args[0], args);
+        Arb s; arb_sin(s.raw(), x.a.raw(), PREC);
+        return x.def == DEF_FULL && arb_valid(s.raw()) && !contains_zero(s.raw());
+    }
+    case Op::Atan2: {
+        if (!all_continuous()) return false;
+        IVal y = eval_real(*e.args[0], args), x = eval_real(*e.args[1], args);
+        if (y.def != DEF_FULL || x.def != DEF_FULL) return false;
+        if (contains_zero(y.a.raw()) && contains_zero(x.a.raw())) return false;
+        double xlo, xhi; bounds_d(x.a.raw(), xlo, xhi);
+        if (contains_zero(y.a.raw()) && xlo <= 0.0) return false;
+        return true;
+    }
+    case Op::BesselJ: case Op::BesselY: case Op::BesselI: case Op::BesselK: {
+        if (!all_continuous()) return false;
+        long n = 0;
+        bool integer_order = is_exact_si(eval_real(*e.args[0], args).a.raw(), n);
+        if (e.op == Op::BesselJ || e.op == Op::BesselI) {
+            return integer_order ? true : positive(*e.args[1]);
+        }
+        return positive(*e.args[1]);
+    }
+    case Op::If: {
+        Tri c = eval_bool(*e.args[0], args);
+        if (c == TRI_TRUE) return continuous_on_box(*e.args[1], args);
+        if (c == TRI_FALSE) return continuous_on_box(*e.args[2], args);
+        return false; // branch boundary inside the box: not known continuous
+    }
+    case Op::Pow: {
+        if (!continuous_on_box(*e.args[0], args) || !continuous_on_box(*e.args[1], args)) return false;
+        long ei;
+        if (is_exact_si(eval_real(*e.args[1], args).a.raw(), ei)) {
+            // Negative base is fine for integer powers; 1/x has a pole at zero, excluded by nonzero base check below.
+            IVal base = eval_real(*e.args[0], args);
+            if (ei >= 0) return base.def == DEF_FULL;
+            return base.def == DEF_FULL && !contains_zero(base.a.raw());
+        }
+        return positive(*e.args[0]);
+    }
+    default: return false;
+    }
+}
+
+struct ImplicitRenderer {
+    Relation &rel;
+    const RenderOptions &opt;
+    int w = 0, h = 0;
+    double xmin = 0, xmax = 0, ymin = 0, ymax = 0, dx = 0, dy = 0;
+    uint64_t eval_count = 0;
+    bool timed_out = false;
+    Clock::time_point deadline;
+    // 0 = uncertain, 1 = true, 2 = false
+    std::vector<unsigned char> state;
+    std::vector<std::pair<int,int>> pending;
+    const Expr *explicit_f = nullptr; // f for explicit y = f(x), if applicable
+    int nodes_used = 0;
+    static constexpr int MAX_DEPTH = 9;
+    static constexpr int MAX_NODES_PER_PIXEL = 96;
+
+    ImplicitRenderer(Relation &r, const RenderOptions &o) : rel(r), opt(o) {
+        w = o.width; h = o.height;
+        xmin = o.xmin; xmax = o.xmax; ymin = o.ymin; ymax = o.ymax;
+        dx = (xmax - xmin) / w; dy = (ymax - ymin) / h;
+        state.assign((size_t)w * (size_t)h, 0);
+        if (rel.type == RelationType::ExplicitX && rel.ast && rel.ast->op == Op::Eq) {
+            const Expr &a = *rel.ast->args[0], &b = *rel.ast->args[1];
+            if (a.op == Op::Var && a.var == VarId::Y) explicit_f = &b;
+            else if (b.op == Op::Var && b.var == VarId::Y) explicit_f = &a;
+        }
+        int ms = o.timeout_ms > 0 ? o.timeout_ms : 2000;
+        deadline = Clock::now() + std::chrono::milliseconds(ms);
+    }
+
+    bool expired() {
+        if (timed_out) return true;
+        if (Clock::now() >= deadline) { timed_out = true; return true; }
+        return false;
+    }
+
+    Args box_args(const Box &b) const {
+        Args a; a.has_x = true; a.has_y = true;
+        a.x = make_interval(b.x0, b.x1);
+        a.y = make_interval(b.y0, b.y1);
+        return a;
+    }
+    Args point_args(double x, double y) const {
+        Args a; a.has_x = true; a.has_y = true;
+        a.x = Arb(x); a.y = Arb(y);
+        return a;
+    }
+    Tri eval_at(const Expr &e, const Args &a) { ++eval_count; return eval_bool(e, a); }
+
+    Box world_box(int j0, int j1, int i0, int i1) const {
+        Box b;
+        b.x0 = xmin + dx * j0; b.x1 = xmin + dx * j1;
+        b.y1 = ymax - dy * i0; b.y0 = ymax - dy * i1;
+        return b;
+    }
+
+    void mark_rect(int j0, int j1, int i0, int i1, unsigned char val) {
+        j0 = std::max(0, j0); i0 = std::max(0, i0);
+        j1 = std::min(w, j1); i1 = std::min(h, i1);
+        for (int i = i0; i < i1; ++i) {
+            unsigned char *row = state.data() + (size_t)i * w;
+            for (int j = j0; j < j1; ++j) row[j] = val;
+        }
+    }
+
+    bool point_true(double x, double y) {
+        Args a = point_args(x, y);
+        return eval_at(*rel.ast, a) == TRI_TRUE;
+    }
+
+    // Sign of L-R at a point; 0 if not strictly one sign or undefined.
+    int eq_sign(const Expr &eq, double x, double y) {
+        Args a = point_args(x, y);
+        IVal l = eval_real(*eq.args[0], a), r = eval_real(*eq.args[1], a);
+        if (l.def != DEF_FULL || r.def != DEF_FULL) return 0;
+        Arb diff; arb_sub(diff.raw(), l.a.raw(), r.a.raw(), PREC);
+        if (!arb_valid(diff.raw())) return 0;
+        Arb zero(0.0);
+        if (arb_lt_all(diff.raw(), zero.raw())) return -1;
+        if (arb_gt_all(diff.raw(), zero.raw())) return 1;
+        return 0;
+    }
+
+    bool signs_at_points(const Expr &eq, const Box &b) {
+        double xs[3] = { b.x0, 0.5 * (b.x0 + b.x1), b.x1 };
+        double ys[3] = { b.y0, 0.5 * (b.y0 + b.y1), b.y1 };
+        bool neg = false, pos = false;
+        for (double x : xs) for (double y : ys) {
+            int s = eq_sign(eq, x, y);
+            if (s < 0) neg = true; else if (s > 0) pos = true;
+            if (neg && pos) return true;
+        }
+        return false;
+    }
+
+    bool check_ivt(const Expr &e, const Box &b) {
+        Args ba = box_args(b);
+        if (e.op == Op::Or) return check_ivt(*e.args[0], b) || check_ivt(*e.args[1], b);
+        if (e.op == Op::Eq) {
+            if (!continuous_on_box(*e.args[0], ba) || !continuous_on_box(*e.args[1], ba)) return false;
+            return signs_at_points(e, b);
+        }
+        if (e.op == Op::And) {
+            std::vector<const Expr *> cs = flatten_and(e);
+            for (size_t i = 0; i < cs.size(); ++i) {
+                if (cs[i]->op != Op::Eq) continue;
+                if (!continuous_on_box(*cs[i]->args[0], ba) || !continuous_on_box(*cs[i]->args[1], ba)) continue;
+                bool others_true = true;
+                for (size_t k = 0; k < cs.size(); ++k) {
+                    if (k == i) continue;
+                    if (eval_at(*cs[k], ba) != TRI_TRUE) { others_true = false; break; }
+                }
+                if (others_true && signs_at_points(*cs[i], b)) return true;
+            }
+            return false;
+        }
+        return false;
+    }
+
+    bool sample_true_or_ivt(const Box &b) {
+        double xs[3] = { b.x0, 0.5 * (b.x0 + b.x1), b.x1 };
+        double ys[3] = { b.y0, 0.5 * (b.y0 + b.y1), b.y1 };
+        for (double x : xs) for (double y : ys) if (point_true(x, y)) return true;
+        return check_ivt(*rel.ast, b);
+    }
+
+    void pass1(int j0, int j1, int i0, int i1) {
+        if (expired()) return;
+        Box b = world_box(j0, j1, i0, i1);
+        Tri t = eval_at(*rel.ast, box_args(b));
+        if (t == TRI_TRUE) { mark_rect(j0, j1, i0, i1, 1); return; }
+        if (t == TRI_FALSE) { mark_rect(j0, j1, i0, i1, 2); return; }
+        if (j1 - j0 == 1 && i1 - i0 == 1) { pending.push_back({j0, i0}); return; }
+        if (j1 - j0 >= i1 - i0 && j1 - j0 > 1) {
+            int jm = (j0 + j1) / 2;
+            pass1(j0, jm, i0, i1); pass1(jm, j1, i0, i1);
+        } else {
+            int im = (i0 + i1) / 2;
+            pass1(j0, j1, i0, im); pass1(j0, j1, im, i1);
+        }
+    }
+
+    // Returns 0 = no solution in box, 1 = solution found, 2 = unresolved.
+    int refine_box(const Box &b, int depth) {
+        if (expired()) return 2;
+        if (++nodes_used > MAX_NODES_PER_PIXEL) return 2;
+        Tri t = eval_at(*rel.ast, box_args(b));
+        if (t == TRI_TRUE) return 1;
+        if (t == TRI_FALSE) return 0;
+        if (sample_true_or_ivt(b)) return 1;
+        if (depth >= MAX_DEPTH) return 2;
+        // Use an asymmetric split so that domain boundaries at simple coordinates (for
+        // example x = 0) do not coincide with the split line of every nested box.
+        double xm = b.x0 + 0.47 * (b.x1 - b.x0), ym = b.y0 + 0.47 * (b.y1 - b.y0);
+        if (xm == b.x0 || xm == b.x1 || ym == b.y0 || ym == b.y1) return 2;
+        Box q[4] = {
+            {b.x0, xm, b.y0, ym}, {xm, b.x1, b.y0, ym},
+            {b.x0, xm, ym, b.y1}, {xm, b.x1, ym, b.y1}
+        };
+        int unc = 0;
+        for (int k = 0; k < 4; ++k) {
+            int r = refine_box(q[k], depth + 1);
+            if (r == 1) return 1;
+            if (r == 2) { unc = 2; if (timed_out) return 2; }
+        }
+        return unc;
+    }
+
+    void refine_pixel(int j, int i) {
+        Box b = world_box(j, j + 1, i, i + 1);
+        size_t idx = (size_t)i * w + j;
+        if (explicit_f) {
+            Args ba = box_args(b);
+            IVal fv = eval_real(*explicit_f, ba);
+            ++eval_count;
+            if (fv.def == DEF_NONE) { state[idx] = 2; return; }
+            if (fv.def == DEF_PARTIAL) {
+                double ylo, yhi; bounds_d(fv.a.raw(), ylo, yhi);
+                // A genuine interior pole/domain singularity gives a two-sided
+                // unbounded value range. Do not spend the per-pixel budget
+                // subdividing it forever: leave the pixel undecided.
+                if (std::isnan(ylo) || std::isnan(yhi) || (ylo <= -1e150 && yhi >= 1e150)) { state[idx] = 0; return; }
+            }
+        }
+        nodes_used = 0;
+        int r = refine_box(b, 0);
+        if (r == 1) state[idx] = 1;
+        else if (r == 0) state[idx] = 2;
+        else state[idx] = 0;
+    }
+
+    void run(RenderResult &res) {
+        pass1(0, w, 0, h);
+        if (!timed_out) {
+            for (auto &p : pending) {
+                if (expired()) break;
+                refine_pixel(p.first, p.second);
+            }
+        }
+        int nt = 0, nf = 0, nu = 0;
+        for (unsigned char s : state) { if (s == 1) ++nt; else if (s == 2) ++nf; else ++nu; }
+        res.width = w; res.height = h;
+        res.pixels = w * h; res.pixels_true = nt; res.pixels_uncertain = nu;
+        res.pixels_complete = nt + nf;
+        res.complete = (nu == 0);
+        res.eval_count = eval_count;
+        res.timed_out = timed_out;
+        res.type = relation_type_name(rel.type);
+        res.rgba.assign((size_t)w * h * 4, 0);
+        for (int i = 0; i < h; ++i) for (int j = 0; j < w; ++j) {
+            unsigned char s = state[(size_t)i * w + j];
+            size_t p = ((size_t)i * w + j) * 4;
+            if (s == 1) { res.rgba[p] = 0; res.rgba[p+1] = 0; res.rgba[p+2] = 0; res.rgba[p+3] = 255; }
+            else if (s == 0) { res.rgba[p] = 0; res.rgba[p+1] = 0; res.rgba[p+2] = 0; res.rgba[p+3] = 105; }
+        }
+    }
+};
+
+struct ParametricRenderer {
+    Relation &rel;
+    const RenderOptions &opt;
+    int w = 0, h = 0;
+    double xmin = 0, xmax = 0, ymin = 0, ymax = 0;
+    uint64_t eval_count = 0;
+    bool timed_out = false;
+    Clock::time_point deadline;
+    // 0 = uncertain, 1 = true, 2 = false
+    std::vector<unsigned char> state;
+
+    ParametricRenderer(Relation &r, const RenderOptions &o) : rel(r), opt(o) {
+        w = o.width; h = o.height; xmin = o.xmin; xmax = o.xmax; ymin = o.ymin; ymax = o.ymax;
+        state.assign((size_t)w * (size_t)h, 2);
+        int ms = o.timeout_ms > 0 ? o.timeout_ms : 2000;
+        deadline = Clock::now() + std::chrono::milliseconds(ms);
+    }
+    bool expired() { if (timed_out) return true; if (Clock::now() >= deadline) { timed_out = true; return true; } return false; }
+
+    void mark_pixels(double x0, double x1, double y0, double y1, unsigned char val) {
+        x0 = std::max(x0, xmin); x1 = std::min(x1, xmax); y0 = std::max(y0, ymin); y1 = std::min(y1, ymax);
+        if (!(x0 <= x1 && y0 <= y1)) return;
+        double dx = (xmax - xmin) / w, dy = (ymax - ymin) / h;
+        int j0 = (int)std::floor((x0 - xmin) / dx); int j1 = (int)std::floor((x1 - xmin) / dx);
+        int i0 = (int)std::floor((ymax - y1) / dy); int i1 = (int)std::floor((ymax - y0) / dy);
+        j0 = std::max(0, std::min(w - 1, j0)); j1 = std::max(0, std::min(w - 1, j1));
+        i0 = std::max(0, std::min(h - 1, i0)); i1 = std::max(0, std::min(h - 1, i1));
+        for (int i = i0; i <= i1; ++i) for (int j = j0; j <= j1; ++j) {
+            unsigned char &s = state[(size_t)i * w + j];
+            if (val == 1) s = 1;
+            else if (val == 0 && s != 1) s = 0;
+        }
+    }
+
+    void recurse(double a, double b, int depth) {
+        if (expired()) return;
+        Args args; args.has_t = true; args.t = make_interval(a, b);
+        Tri pred = TRI_TRUE;
+        if (rel.predicate) { ++eval_count; pred = eval_bool(*rel.predicate, args); if (pred == TRI_FALSE) return; }
+        ++eval_count;
+        IVal xv = eval_real(*rel.fx, args);
+        IVal yv = eval_real(*rel.fy, args);
+        if (xv.def == DEF_NONE || yv.def == DEF_NONE) return;
+        if (!arb_valid(xv.a.raw()) || !arb_valid(yv.a.raw())) return;
+        double xlo, xhi, ylo, yhi; bounds_d(xv.a.raw(), xlo, xhi); bounds_d(yv.a.raw(), ylo, yhi);
+        if (std::isnan(xlo) || std::isnan(xhi) || std::isnan(ylo) || std::isnan(yhi)) return;
+        if (xhi < xmin || xlo > xmax || yhi < ymin || ylo > ymax) return;
+        double cx0 = std::max(xlo, xmin), cx1 = std::min(xhi, xmax);
+        double cy0 = std::max(ylo, ymin), cy1 = std::min(yhi, ymax);
+        if (cx0 > cx1 || cy0 > cy1) return;
+        double dx = (xmax - xmin) / w, dy = (ymax - ymin) / h;
+        int j0 = (int)std::floor((cx0 - xmin) / dx), j1 = (int)std::floor((cx1 - xmin) / dx);
+        int i0 = (int)std::floor((ymax - cy1) / dy), i1 = (int)std::floor((ymax - cy0) / dy);
+        j0 = std::max(0, std::min(w - 1, j0)); j1 = std::max(0, std::min(w - 1, j1));
+        i0 = std::max(0, std::min(h - 1, i0)); i1 = std::max(0, std::min(h - 1, i1));
+        bool single_pixel = (j0 == j1 && i0 == i1);
+        long long area = (long long)(j1 - j0 + 1) * (i1 - i0 + 1);
+        double width = b - a;
+        bool tiny = !(width > 1e-13 * (1.0 + std::fabs(a) + std::fabs(b)));
+        // Allow a tiny over-coverage at pixel boundaries (at most 2 pixels) to avoid
+        // pathological recursion when the curve is tangent to a pixel boundary.
+        if (single_pixel || (area <= 4 && pred == TRI_TRUE) || (area <= 4 && (depth >= 20 || tiny))) {
+            if (pred == TRI_TRUE) mark_pixels(cx0, cx1, cy0, cy1, 1);
+            else mark_pixels(cx0, cx1, cy0, cy1, 0);
+            return;
+        }
+        if (depth >= 60 || tiny) {
+            if (area <= 4096) mark_pixels(cx0, cx1, cy0, cy1, 0);
+            return;
+        }
+        double m = 0.5 * (a + b);
+        if (!(m > a && m < b)) { mark_pixels(cx0, cx1, cy0, cy1, 0); return; }
+        recurse(a, m, depth + 1);
+        recurse(m, b, depth + 1);
+    }
+
+    void run(RenderResult &res) {
+        infer_parametric_t_range(rel, xmin, xmax, ymin, ymax);
+        if (!(std::isfinite(rel.t_min) && std::isfinite(rel.t_max) && rel.t_max > rel.t_min)) { rel.t_min = 0.0; rel.t_max = 6.283185307179586; }
+        int chunks = 128;
+        for (int k = 0; k < chunks; ++k) {
+            if (expired()) break;
+            double a = rel.t_min + (rel.t_max - rel.t_min) * k / chunks;
+            double b = rel.t_min + (rel.t_max - rel.t_min) * (k + 1) / chunks;
+            recurse(a, b, 0);
+        }
+        int nt = 0, nf = 0, nu = 0;
+        for (unsigned char s : state) { if (s == 1) ++nt; else if (s == 2) ++nf; else ++nu; }
+        res.width = w; res.height = h; res.pixels = w * h; res.pixels_true = nt; res.pixels_uncertain = nu;
+        res.pixels_complete = nt + nf; res.complete = !timed_out; res.eval_count = eval_count;
+        res.timed_out = timed_out; res.type = relation_type_name(rel.type);
+        res.t_min = rel.t_min; res.t_max = rel.t_max;
+        res.rgba.assign((size_t)w * h * 4, 0);
+        for (int i = 0; i < h; ++i) for (int j = 0; j < w; ++j) {
+            unsigned char s = state[(size_t)i * w + j];
+            size_t p = ((size_t)i * w + j) * 4;
+            if (s == 1) { res.rgba[p+3] = 255; }
+            else if (s == 0) { res.rgba[p+3] = 105; }
+        }
+    }
+};
+
+} // namespace
+
+bool encode_png_rgba(const std::vector<unsigned char> &rgba, int w, int h, std::vector<unsigned char> &out) {
+    if (w <= 0 || h <= 0 || rgba.size() != (size_t)w * h * 4) return false;
+    std::vector<unsigned char> raw; raw.reserve((size_t)h * (1 + (size_t)w * 4));
+    for (int i = 0; i < h; ++i) {
+        raw.push_back(0);
+        const unsigned char *row = rgba.data() + (size_t)i * w * 4;
+        raw.insert(raw.end(), row, row + (size_t)w * 4);
+    }
+    uLongf destLen = compressBound((uLong)raw.size());
+    std::vector<unsigned char> comp(destLen);
+    if (compress2(comp.data(), &destLen, raw.data(), (uLong)raw.size(), Z_BEST_SPEED) != Z_OK) return false;
+    comp.resize(destLen);
+    out.clear();
+    static const unsigned char sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
+    out.insert(out.end(), sig, sig + 8);
+    std::vector<unsigned char> ihdr; put_be32(ihdr, (uint32_t)w); put_be32(ihdr, (uint32_t)h);
+    ihdr.push_back(8); ihdr.push_back(6); ihdr.push_back(0); ihdr.push_back(0); ihdr.push_back(0);
+    add_chunk(out, "IHDR", ihdr.data(), ihdr.size());
+    add_chunk(out, "IDAT", comp.data(), comp.size());
+    add_chunk(out, "IEND", nullptr, 0);
+    return true;
+}
+
+bool render_relation(Relation &rel, const RenderOptions &opts, RenderResult &out) {
+    if (!(opts.xmin < opts.xmax) || !(opts.ymin < opts.ymax) || !std::isfinite(opts.xmin) || !std::isfinite(opts.xmax) || !std::isfinite(opts.ymin) || !std::isfinite(opts.ymax)) return false;
+    if (opts.width <= 0 || opts.height <= 0) return false;
+    auto start = Clock::now();
+    int ssaa = std::max(1, std::min(4, opts.ssaa));
+    RenderOptions o = opts;
+    o.width = opts.width * ssaa; o.height = opts.height * ssaa;
+    if ((long long)o.width * o.height > 16LL * 1024 * 1024) { ssaa = 1; o.width = opts.width; o.height = opts.height; }
+    RenderResult hi;
+    if (rel.type == RelationType::Parametric) {
+        ParametricRenderer r(rel, o);
+        r.run(hi);
+    } else {
+        ImplicitRenderer r(rel, o);
+        r.run(hi);
+    }
+    out = std::move(hi);
+    if (ssaa > 1) {
+        int w = opts.width, h = opts.height;
+        std::vector<unsigned char> lo((size_t)w * h * 4, 0);
+        for (int i = 0; i < h; ++i) for (int j = 0; j < w; ++j) {
+            int sum = 0;
+            for (int di = 0; di < ssaa; ++di) for (int dj = 0; dj < ssaa; ++dj) {
+                int si = i * ssaa + di, sj = j * ssaa + dj;
+                sum += out.rgba[((size_t)si * out.width + sj) * 4 + 3];
+            }
+            int a = sum / (ssaa * ssaa);
+            size_t p = ((size_t)i * w + j) * 4;
+            lo[p+3] = (unsigned char)std::min(255, a);
+        }
+        out.rgba.swap(lo); out.width = w; out.height = h; out.pixels = w * h;
+    }
+    auto end = Clock::now();
+    out.time_ms = std::chrono::duration<double, std::milli>(end - start).count();
+    return true;
+}
+
+} // namespace gp

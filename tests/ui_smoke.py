@@ -1,0 +1,99 @@
+import json
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8765/"
+OUT = Path("build/shots")
+OUT.mkdir(parents=True, exist_ok=True)
+
+def main():
+    console_errors = []
+    page_errors = []
+    render_responses = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge", headless=True)
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+        page.on("response", lambda resp: render_responses.append((resp.request.method, resp.url, resp.status, resp.headers.get("content-type", ""))) if "/api/" in resp.url else None)
+        page.goto(BASE, wait_until="networkidle", timeout=30000)
+        page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+        assert page.locator("#relation-list > li").count() == 1, "default relation missing"
+        hidden = page.eval_on_selector("#render-pill", "el => el.hidden && getComputedStyle(el).display === 'none'")
+        assert hidden, "render pill still visible after completion"
+
+        # Invalid input produces a parse error message and does not add a row.
+        page.fill("#relation-input", "y = sin(")
+        page.wait_for_function("document.querySelector('#parse-status').textContent.trim().length > 0", timeout=10000)
+        bad_text = page.locator("#parse-status").inner_text()
+        assert bad_text.strip(), "parse error message missing"
+        page.click("#add-btn")
+        assert page.locator("#relation-list > li").count() == 1, "invalid relation was added"
+
+        # Valid relation via Enter adds a row and renders.
+        page.fill("#relation-input", "x^2 + y^2 = 25")
+        page.wait_for_function("document.querySelector('#parse-status').textContent.includes('隐式') || document.querySelector('#parse-status').textContent.includes('有效') || document.querySelector('#parse-status').textContent.trim().length > 0", timeout=10000)
+        page.press("#relation-input", "Enter")
+        page.wait_for_function("document.querySelectorAll('#relation-list > li').length === 2", timeout=10000)
+        page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+
+        # Example dropdown adds a polar relation and renders.
+        options = page.eval_on_selector_all("#examples-select option", "els => els.map(e => e.value)")
+        target = next((v for v in options if "sin(3*theta)" in v), None)
+        assert target, "polar example missing from dropdown"
+        page.select_option("#examples-select", value=target)
+        page.wait_for_function("document.querySelectorAll('#relation-list > li').length === 3", timeout=10000)
+        page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+
+        # Zoom invalidates and re-renders all relations.
+        view_before = page.locator("#view-readout").inner_text()
+        page.click("#btn-zoom-in")
+        page.wait_for_function("(before) => document.querySelector('#view-readout').textContent !== before", arg=view_before, timeout=10000)
+        page.wait_for_timeout(500)
+        page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+        assert page.locator("#render-pill").is_hidden(), "render pill visible after zoom"
+
+        # Theme toggle persists.
+        page.click("#btn-theme")
+        theme = page.eval_on_selector("html", "el => el.getAttribute('data-theme')")
+        assert theme == "dark", "theme did not switch to dark"
+        # Save document JSON via download.
+        with page.expect_download(timeout=15000) as dl_info:
+            page.click("#btn-save")
+        dl = dl_info.value
+        doc_path = OUT / "ui-doc.json"
+        dl.save_as(str(doc_path))
+        doc = json.loads(doc_path.read_text(encoding="utf-8"))
+        assert len(doc.get("relations", [])) == 3, "saved doc should contain three relations"
+        assert doc.get("theme") == "dark"
+
+        # Export PNG via download.
+        with page.expect_download(timeout=15000) as dl_info:
+            page.click("#btn-export")
+        dl = dl_info.value
+        png_path = OUT / "ui-export.png"
+        dl.save_as(str(png_path))
+        png = png_path.read_bytes()
+        assert png.startswith(b"\x89PNG"), "exported file is not a PNG"
+
+        page.wait_for_timeout(600)
+        page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+        page.screenshot(path=str(OUT / "ui-after.png"))
+        browser.close()
+
+    api_errors = [r for r in render_responses if r[2] >= 400 and "/api/parse" not in r[1]]
+    render_ok = [r for r in render_responses if r[1].endswith("/api/render") and r[2] == 200 and r[3] == "image/png"]
+    parse_ok = [r for r in render_responses if r[1].endswith("/api/parse") and r[2] == 200]
+    print("render responses:", len(render_ok), "parse responses:", len(parse_ok))
+    print("api errors:", api_errors)
+    print("console errors:", console_errors)
+    print("page errors:", page_errors)
+    assert len(render_ok) >= 4, "expected several successful renders"
+    assert not api_errors, api_errors
+    assert not page_errors, page_errors
+    assert not console_errors, console_errors
+    print("UI CHECK OK")
+
+if __name__ == "__main__":
+    main()

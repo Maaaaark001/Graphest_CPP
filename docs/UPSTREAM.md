@@ -1,0 +1,71 @@
+# 上游跟踪与更新
+
+## 当前锁定版本
+
+| 项目 | 值 |
+|---|---|
+| 上游仓库 | https://github.com/unageek/graphest.git |
+| 分支 | `main` |
+| 上游 commit | `03e878aa176f141c90af264ba5a3a6a70ce6ff47` |
+| 上游版本 | `2.3.1` |
+| 本地快照 | `upstream/graphest-main-full.zip` (6,233,763 bytes, sha256 `f0b3bf4b907a7d21eabf523ad3f484727f79004a30abfd9ea7b69a7bb7c2943c`) |
+| 本移植版本 | `0.1.0` |
+| 锁文件 | `upstream.lock.json` |
+| 内核常量 | `core/src/api.cpp` 中的 `kUpstreamCommit`/`kUpstreamVersion` |
+| 运行时接口 | `GET /api/health` 返回 `upstream`（短哈希）及 `upstream_commit`/`upstream_version` |
+
+## 上游模块与本项目对应关系
+
+| 上游 Rust (`rust/src/`) | 本项目 (`core/src/` + 其他) | 说明 |
+|---|---|---|
+| `relation.rs`, `parse.rs`, `visit.rs` | `expr.hpp`, `parser.cpp` | 关系语言、Unicode 运算符、隐式乘法、函数表、隐式/显式/参数/极坐标归一化。 |
+| `interval_set.rs`, `arb_interval_set_ops.rs`, `arb.rs` | `arb_util.hpp`, `eval.cpp` | 本项目没有逐行移植 interval-set/静态项缓存，而是用 AST 区间求值 + 定义域标记 + 四叉树细分；这是可靠性和性能差异的主要来源。 |
+| `graph/implicit.rs`, `graph/explicit.rs` | `render.cpp` (`ImplicitRenderer`) | 四叉树可靠分类 + 9 点采样 + IVT；显式关系共用隐式路径并带极点快速判定。 |
+| `graph/parametric.rs` | `render.cpp` (`ParametricRenderer`) | 128 个 t 分块 + 递归细分，允许边界最多 4 像素覆盖。 |
+| CLI / PNG 输出 / 图像合成 | `api.cpp`, `render.cpp`, `main.cpp` | C ABI + RGBA-alpha PNG（透明底、alpha 覆盖率）+ 统计 JSON。 |
+| Electron 前端 (`src/`, `fonts/`) | `web/` + `backend/server.py` | 零构建 Web UI + 本地 Python HTTP 服务器，无 Electron/WebView/npm 依赖。 |
+| 示例与文档 | `backend/examples.json`, `docs/`, `README.md` | 22 个可渲染示例；API/架构/限制说明。 |
+
+本项目保留了上游的 MIT 许可证与归属声明，详见 `LICENSE`、`THIRD_PARTY_NOTICES.md`。
+
+## 跟踪命令
+
+使用系统 Python（>=3.9，本机 `python` 即可）；无需额外 pip 包。
+
+```bash
+# 离线状态：锁文件、内核 DLL 内的 upstream commit、core 源码常量是否一致
+python scripts/track_upstream.py status
+
+# 联网检查远端 main 是否移动（退出码 0=一致，2=有更新，1=错误/本地不一致）
+python scripts/track_upstream.py check --proxy http://127.0.0.1:7897
+# 或设置 GRAPHEST_PROXY 环境变量后直接 check
+
+# 下载指定 commit 的 codeload 归档（校验 zip 完整性并输出 sha256）
+python scripts/track_upstream.py download --commit <40位sha> --proxy http://127.0.0.1:7897
+```
+
+说明：
+
+- `check` 通过 `git ls-remote <repo> refs/heads/main` 查询远端 HEAD；若 GitHub 直连 TLS 失败，请用 `--proxy` 或 `GRAPHEST_PROXY` 指向本机代理。当前环境曾遇到 MSYS2 git schannel 握手失败，脚本会明确报错并返回 1，不会误报“已更新”。
+- `status` 不访问网络；它同时检查 `backend/core_bridge.py` 加载 DLL 返回的 `upstream_commit` 和 `core/src/api.cpp` 中的 `kUpstreamCommit`。
+- `download` 默认从 `https://codeload.github.com/unageek/graphest/zip/{commit}` 下载到 `upstream/incoming/`；可用 `--url-template` 指向镜像（模板需含 `{commit}`）。已存在的目标文件默认复用，`--force` 强制重新下载。
+- 只有 `check` 需要网络；日常构建、测试和运行完全离线。
+
+## 滚动更新流程
+
+1. 运行 `check`。若返回 2，记录远端 commit；用 `download --commit <sha>` 取得归档并校验 sha256。
+2. 解压新归档到 `upstream/graphest-<sha>/`，对比 `relation/parse/visit/interval_set/arb_interval_set_ops/graph` 与 `Examples.md` 的变更（`git diff` 或上游 release notes）。
+3. 按变更类型移植：
+   - 关系语法/函数：更新 `core/src/parser.cpp` 函数表和 `eval.cpp`；补 `tests` 用例。
+   - 可靠算法/定义域/采样策略：更新 `render.cpp`、`eval.cpp`、`arb_util.hpp`；重点回归 `y = sqrt(x)`、`y = log(x)`、`y = 1/x`、`y = tan(x)`、`r = 1 + cos(theta)`、`x = t - sin(t) && y = 1 - cos(t)`、`y = if(x < 0, x^2, sin(3x))`。
+   - 前端体验/示例：同步 `web/`、`backend/examples.json`。
+4. 更新 `core/src/api.cpp` 的 `kUpstreamCommit` 与 `kUpstreamVersion`，重建内核。
+5. 更新 `upstream.lock.json`（commit/version/archive/sha256/recorded_at）和 `docs/UPSTREAM.md` 的版本表。
+6. 运行 `bash scripts/test.sh`、可选的 Playwright UI 冒烟测试，以及 `python scripts/track_upstream.py status`；确认 `/api/health` 返回新的 upstream 字段。
+7. 在提交信息与 README 变更记录中注明上游 commit、移植范围和已知差异。
+
+## 版本记录
+
+| 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
+|---|---|---|---|---|
+| 2026-12-20 | `03e878aa...` | 2.3.1 | 0.1.0 | 初版 C++20 内核 + Python/Web 端到端实现；22 个单元/接口测试；UI 交互与 axe 验证。 |

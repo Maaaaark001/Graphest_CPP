@@ -1,0 +1,22 @@
+# Build outputs
+/build/
+*.o
+*.obj
+*.tmp
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local upstream / thesis working copies (upstream.lock.json stays tracked)
+/upstream/
+/thesis/
+
+# Downloaded MSYS2 package archives (the trimmed runtime is vendored under
+# third_party/msys2_local/ucrt64 for offline builds)
+/third_party/msys2_pkgs/
+
+# Local test artefacts
+*.part

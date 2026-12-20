@@ -1,0 +1,123 @@
+#include "graphest_core.h"
+#include "expr.hpp"
+#include "render.hpp"
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <iomanip>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace gp;
+
+namespace {
+constexpr const char *kVersion = "0.1.0";
+constexpr const char *kUpstreamCommit = "03e878aa176f141c90af264ba5a3a6a70ce6ff47";
+constexpr const char *kUpstreamVersion = "2.3.1";
+
+char *dup_cstr(const std::string &s) {
+    char *p = (char *)std::malloc(s.size() + 1);
+    if (!p) return nullptr;
+    std::memcpy(p, s.data(), s.size()); p[s.size()] = 0;
+    return p;
+}
+
+std::string json_escape(const std::string &s) {
+    std::string o; o.reserve(s.size() + 8);
+    for (unsigned char c : s) {
+        switch (c) {
+        case '"': o += "\\\""; break;
+        case '\\': o += "\\\\"; break;
+        case '\b': o += "\\b"; break;
+        case '\f': o += "\\f"; break;
+        case '\n': o += "\\n"; break;
+        case '\r': o += "\\r"; break;
+        case '\t': o += "\\t"; break;
+        default:
+            if (c < 0x20) { char b[8]; std::snprintf(b, sizeof(b), "\\u%04x", (unsigned)c); o += b; }
+            else o.push_back((char)c);
+        }
+    }
+    return o;
+}
+
+std::string fmt_double(double v) {
+    if (!std::isfinite(v)) return "null";
+    std::ostringstream os; os << std::setprecision(15) << v;
+    return os.str();
+}
+
+gp_result make_error(int st, int en, const std::string &msg) {
+    gp_result r{}; r.ok = 0; r.err_start = st; r.err_end = en; r.err_message = dup_cstr(msg); return r;
+}
+
+} // namespace
+
+extern "C" {
+
+GP_API gp_result gp_parse(const char *utf8_relation) {
+    if (!utf8_relation) return make_error(0, 0, "missing relation");
+    Relation rel; ParseError err;
+    if (!parse_relation(utf8_relation, rel, err)) return make_error(err.start, err.end, err.message);
+    std::string ast = dump_expr(rel.source_ast ? *rel.source_ast : *rel.ast);
+    std::string norm = dump_expr(*rel.ast);
+    bool vars[7] = {false,false,false,false,false,false,false};
+    const Expr &vroot = rel.source_ast ? *rel.source_ast : *rel.ast;
+    if (expr_contains_var(vroot, VarId::X)) vars[0] = true;
+    if (expr_contains_var(vroot, VarId::Y)) vars[1] = true;
+    if (expr_contains_var(vroot, VarId::R)) vars[2] = true;
+    if (expr_contains_var(vroot, VarId::Theta)) vars[3] = true;
+    if (expr_contains_var(vroot, VarId::T)) vars[4] = true;
+    if (expr_contains_var(vroot, VarId::M)) vars[5] = true;
+    if (expr_contains_var(vroot, VarId::N)) vars[6] = true;
+    std::string js = "{\"ok\":true,\"type\":\"" + std::string(relation_type_name(rel.type)) + "\",\"ast\":\"" + json_escape(ast) + "\",\"normalized\":\"" + json_escape(norm) + "\",\"vars\":[";
+    const char *names[7] = {"x","y","r","theta","t","m","n"};
+    bool first = true;
+    for (int i = 0; i < 7; ++i) if (vars[i]) { if (!first) js += ","; first = false; js += "\""; js += names[i]; js += "\""; }
+    js += "]}";
+    gp_result r{}; r.ok = 1; r.payload = dup_cstr(js); return r;
+}
+
+GP_API gp_result gp_render_png(const char *utf8_relation,
+                               double xmin, double xmax, double ymin, double ymax,
+                               int width, int height, int ssaa, int timeout_ms,
+                               const char *background, const char *foreground,
+                               unsigned char **png_data, size_t *png_len) {
+    if (png_data) *png_data = nullptr; if (png_len) *png_len = 0;
+    if (!utf8_relation) return make_error(0, 0, "missing relation");
+    if (!(xmin < xmax) || !(ymin < ymax) || !std::isfinite(xmin) || !std::isfinite(xmax) || !std::isfinite(ymin) || !std::isfinite(ymax))
+        return make_error(0, 0, "invalid bounds: require xmin < xmax and ymin < ymax (finite)");
+    if (width < 1 || height < 1 || width > 4096 || height > 4096) return make_error(0, 0, "size must be between 1 and 4096");
+    if (timeout_ms <= 0) timeout_ms = 2000; if (timeout_ms > 60000) timeout_ms = 60000;
+    Relation rel; ParseError err;
+    if (!parse_relation(utf8_relation, rel, err)) return make_error(err.start, err.end, err.message);
+    RenderOptions o; o.xmin = xmin; o.xmax = xmax; o.ymin = ymin; o.ymax = ymax;
+    o.width = width; o.height = height; o.ssaa = ssaa; o.timeout_ms = timeout_ms;
+    if (background) o.background = background; if (foreground) o.foreground = foreground;
+    RenderResult res;
+    if (!render_relation(rel, o, res)) return make_error(0, 0, "rendering failed");
+    std::vector<unsigned char> png;
+    if (!encode_png_rgba(res.rgba, res.width, res.height, png)) return make_error(0, 0, "PNG encoding failed");
+    unsigned char *buf = (unsigned char *)std::malloc(png.size());
+    if (!buf) return make_error(0, 0, "out of memory");
+    std::memcpy(buf, png.data(), png.size());
+    if (png_data) *png_data = buf; if (png_len) *png_len = png.size();
+    std::ostringstream js;
+    js << "{\"ok\":true,\"type\":\"" << relation_type_name(rel.type) << "\",\"encoder\":\"rgba-alpha\","
+       << "\"eval_count\":" << res.eval_count << ",\"pixels\":" << res.pixels
+       << ",\"pixels_complete\":" << res.pixels_complete << ",\"pixels_true\":" << res.pixels_true
+       << ",\"pixels_uncertain\":" << res.pixels_uncertain << ",\"complete\":" << (res.complete ? "true" : "false")
+       << ",\"timed_out\":" << (res.timed_out ? "true" : "false")
+       << ",\"time_ms\":" << fmt_double(res.time_ms) << ",\"width\":" << res.width << ",\"height\":" << res.height
+       << ",\"t_min\":" << fmt_double(res.t_min) << ",\"t_max\":" << fmt_double(res.t_max) << "}";
+    gp_result r{}; r.ok = 1; r.payload = dup_cstr(js.str()); return r;
+}
+
+GP_API void gp_free(void *p) { std::free(p); }
+GP_API void gp_free_png(unsigned char *p) { std::free(p); }
+GP_API const char *gp_version(void) { return kVersion; }
+GP_API const char *gp_upstream_commit(void) { return kUpstreamCommit; }
+
+}
