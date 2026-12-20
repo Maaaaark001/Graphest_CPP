@@ -33,6 +33,13 @@ GP_API gp_result gp_render_png(const char *utf8_relation,
                                const char *background, const char *foreground,
                                unsigned char **png_data, size_t *png_len);
 
+/* Extended variant with an explicit worker-thread count (1..32). */
+GP_API gp_result gp_render_png_ex(const char *utf8_relation,
+                                  double xmin, double xmax, double ymin, double ymax,
+                                  int width, int height, int ssaa, int threads, int timeout_ms,
+                                  const char *background, const char *foreground,
+                                  unsigned char **png_data, size_t *png_len);
+
 GP_API void gp_free(void *p);
 GP_API void gp_free_png(unsigned char *p);
 GP_API const char *gp_version(void);

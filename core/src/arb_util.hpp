@@ -166,7 +166,50 @@ inline bool arb_clip(Arb &out, arb_srcptr x, arb_srcptr lo, arb_srcptr hi, bool 
     arf_set(nh, arf_cmp(xh, hih) < 0 ? xh : hih);
     partial = arf_cmp(xl, lol) < 0 || arf_cmp(xh, hih) > 0;
     bool ok = arf_cmp(nl, nh) <= 0 && !arf_is_nan(nl) && !arf_is_nan(nh);
-    if (ok) arb_set_interval_arf(out.v, nl, nh, PREC);
+    if (ok) {
+        // Build the ball without arb_set_interval_arf's coarse radius rounding:
+        // for a clipped [0, h] interval the lower endpoint must stay exactly 0,
+        // otherwise sqrt()/asin() on the clipped value see a tiny negative
+        // endpoint and collapse to the whole real line.
+        arf_t mid, rad, factor, rad_stored, d1, d2, dmax;
+        mag_t radmag;
+        arf_init(mid); arf_init(rad); arf_init(factor); arf_init(rad_stored);
+        arf_init(d1); arf_init(d2); arf_init(dmax); mag_init(radmag);
+        arf_set_d(factor, 1.0 + 1.0 / 268435456.0);
+        if (arf_cmp(nl, nh) == 0 || arf_is_inf(nl) || arf_is_inf(nh) || (arf_sgn(nl) < 0 && arf_sgn(nh) > 0)) {
+            arb_set_interval_arf(out.v, nl, nh, PREC);
+        } else if (arf_sgn(nl) >= 0) {
+            arf_sub(rad, nh, nl, PREC, ARF_RND_CEIL);
+            arf_mul_2exp_si(rad, rad, -1);
+            arf_mul(rad, rad, factor, PREC, ARF_RND_CEIL);
+            arf_get_mag(radmag, rad);
+            arf_set_mag(rad_stored, radmag);
+            arf_add(mid, nl, rad_stored, PREC, ARF_RND_FLOOR);
+            arf_set(arb_midref(out.v), mid);
+            mag_set(arb_radref(out.v), radmag);
+        } else if (arf_sgn(nh) <= 0) {
+            arf_sub(rad, nh, nl, PREC, ARF_RND_CEIL);
+            arf_mul_2exp_si(rad, rad, -1);
+            arf_mul(rad, rad, factor, PREC, ARF_RND_CEIL);
+            arf_get_mag(radmag, rad);
+            arf_set_mag(rad_stored, radmag);
+            arf_sub(mid, nh, rad_stored, PREC, ARF_RND_CEIL);
+            arf_set(arb_midref(out.v), mid);
+            mag_set(arb_radref(out.v), radmag);
+        } else {
+            arf_add(mid, nl, nh, PREC, ARF_RND_NEAR);
+            arf_mul_2exp_si(mid, mid, -1);
+            arf_sub(d1, mid, nl, PREC, ARF_RND_CEIL);
+            arf_sub(d2, nh, mid, PREC, ARF_RND_CEIL);
+            if (arf_cmp(d1, d2) >= 0) arf_set(dmax, d1); else arf_set(dmax, d2);
+            arf_mul(rad, dmax, factor, PREC, ARF_RND_CEIL);
+            arf_get_mag(radmag, rad);
+            arf_set(arb_midref(out.v), mid);
+            mag_set(arb_radref(out.v), radmag);
+        }
+        arf_clear(mid); arf_clear(rad); arf_clear(factor); arf_clear(rad_stored);
+        arf_clear(d1); arf_clear(d2); arf_clear(dmax); mag_clear(radmag);
+    }
     arf_clear(xl); arf_clear(xh); arf_clear(lol); arf_clear(loh); arf_clear(hil); arf_clear(hih);
     arf_clear(nl); arf_clear(nh);
     return ok;

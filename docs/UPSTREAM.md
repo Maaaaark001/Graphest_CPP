@@ -9,7 +9,7 @@
 | 上游 commit | `03e878aa176f141c90af264ba5a3a6a70ce6ff47` |
 | 上游版本 | `2.3.1` |
 | 本地快照 | `upstream/graphest-main-full.zip` (6,233,763 bytes, sha256 `f0b3bf4b907a7d21eabf523ad3f484727f79004a30abfd9ea7b69a7bb7c2943c`) |
-| 本移植版本 | `0.1.0` |
+| 本移植版本 | `0.2.0` |
 | 锁文件 | `upstream.lock.json` |
 | 内核常量 | `core/src/api.cpp` 中的 `kUpstreamCommit`/`kUpstreamVersion` |
 | 运行时接口 | `GET /api/health` 返回 `upstream`（短哈希）及 `upstream_commit`/`upstream_version` |
@@ -20,10 +20,10 @@
 |---|---|---|
 | `relation.rs`, `parse.rs`, `visit.rs` | `expr.hpp`, `parser.cpp` | 关系语言、Unicode 运算符、隐式乘法、函数表、隐式/显式/参数/极坐标归一化。 |
 | `interval_set.rs`, `arb_interval_set_ops.rs`, `arb.rs` | `arb_util.hpp`, `eval.cpp` | 本项目没有逐行移植 interval-set/静态项缓存，而是用 AST 区间求值 + 定义域标记 + 四叉树细分；这是可靠性和性能差异的主要来源。 |
-| `graph/implicit.rs`, `graph/explicit.rs` | `render.cpp` (`ImplicitRenderer`) | 四叉树可靠分类 + 9 点采样 + IVT；显式关系共用隐式路径并带极点快速判定。 |
-| `graph/parametric.rs` | `render.cpp` (`ParametricRenderer`) | 128 个 t 分块 + 递归细分，允许边界最多 4 像素覆盖。 |
+| `graph/implicit.rs`, `graph/explicit.rs` | `render.cpp` (`ImplicitRenderer`) | 四叉树可靠分类 + 9 点采样 + IVT；显式关系共用隐式路径并带极点快速判定；多线程按水平条带拆分。 |
+| `graph/parametric.rs` | `render.cpp` (`ParametricRenderer`) | 128 个 t 分块 + 递归细分，允许边界最多 4 像素覆盖；分块可分配到多个线程。 |
 | CLI / PNG 输出 / 图像合成 | `api.cpp`, `render.cpp`, `main.cpp` | C ABI + RGBA-alpha PNG（透明底、alpha 覆盖率）+ 统计 JSON。 |
-| Electron 前端 (`src/`, `fonts/`) | `web/` + `backend/server.py` | 零构建 Web UI + 本地 Python HTTP 服务器，无 Electron/WebView/npm 依赖。 |
+| Electron 前端 (`src/`, `fonts/`) | `web/` + `backend/server.py` | 零构建 Web UI + 本地 Python HTTP 服务器，无 Electron/WebView/npm 依赖；含预览范围面板与导出对话框。 |
 | 示例与文档 | `backend/examples.json`, `docs/`, `README.md` | 22 个可渲染示例；API/架构/限制说明。 |
 
 本项目保留了上游的 MIT 许可证与归属声明，详见 `LICENSE`、`THIRD_PARTY_NOTICES.md`。
@@ -56,7 +56,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 1. 运行 `check`。若返回 2，记录远端 commit；用 `download --commit <sha>` 取得归档并校验 sha256。
 2. 解压新归档到 `upstream/graphest-<sha>/`，对比 `relation/parse/visit/interval_set/arb_interval_set_ops/graph` 与 `Examples.md` 的变更（`git diff` 或上游 release notes）。
 3. 按变更类型移植：
-   - 关系语法/函数：更新 `core/src/parser.cpp` 函数表和 `eval.cpp`；补 `tests` 用例。
+   - 关系语法/函数：更新 `core/src/parser.cpp` 函数表和 `eval.cpp`；补 `tests` 用例。当前已知未移植：隐式关系 ∃ 量化的自由参数 `t/m/n`、参数方程 `m/n`、完整 Tupper interval-set/静态项缓存、复数。
    - 可靠算法/定义域/采样策略：更新 `render.cpp`、`eval.cpp`、`arb_util.hpp`；重点回归 `y = sqrt(x)`、`y = log(x)`、`y = 1/x`、`y = tan(x)`、`r = 1 + cos(theta)`、`x = t - sin(t) && y = 1 - cos(t)`、`y = if(x < 0, x^2, sin(3x))`。
    - 前端体验/示例：同步 `web/`、`backend/examples.json`。
 4. 更新 `core/src/api.cpp` 的 `kUpstreamCommit` 与 `kUpstreamVersion`，重建内核。
@@ -68,4 +68,4 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
-| 2026-12-20 | `03e878aa...` | 2.3.1 | 0.1.0 | 初版 C++20 内核 + Python/Web 端到端实现；22 个单元/接口测试；UI 交互与 axe 验证。 |
+| 2026-12-20 | `03e878aa...` | 2.3.1 | 0.2.0 | 多线程渲染（1..32）、导出对话框（尺寸/范围/SSAA/线程/背景/网格轴）、预览范围面板、删除修复、客户端断开静默、极坐标半平面守卫、定义域/区间边界修复、25 个 Python 测试 + 扩展 UI 冒烟测试。 |

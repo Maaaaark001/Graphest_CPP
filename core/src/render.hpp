@@ -11,6 +11,7 @@ struct RenderOptions {
     int width = 512;
     int height = 512;
     int ssaa = 1;
+    int threads = 1;
     int timeout_ms = 2000;
     std::string background = "#ffffff";
     std::string foreground = "#000000";
@@ -30,6 +31,7 @@ struct RenderResult {
     double time_ms = 0.0;
     std::string type;
     double t_min = 0.0, t_max = 0.0;
+    int threads_used = 1;
 };
 
 /* Renders a parsed relation. The relation's parametric range may be updated for the viewport. */

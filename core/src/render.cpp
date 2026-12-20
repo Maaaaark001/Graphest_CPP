@@ -10,6 +10,7 @@
 #include <functional>
 #include <limits>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -62,6 +63,13 @@ bool continuous_on_box(const Expr &e, const Args &args) {
         IVal v = eval_real(x, args);
         return v.def == DEF_FULL && !contains_zero(v.a.raw());
     };
+    auto arg_bounds = [&](double &lo, double &hi) {
+        if (e.args.empty() || !e.args[0]) return false;
+        IVal v = eval_real(*e.args[0], args);
+        if (v.def != DEF_FULL) return false;
+        bounds_d(v.a.raw(), lo, hi);
+        return true;
+    };
     switch (e.op) {
     case Op::Number: case Op::Pi: case Op::E: case Op::EulerGamma: case Op::Var:
         return true;
@@ -69,11 +77,41 @@ bool continuous_on_box(const Expr &e, const Args &args) {
     case Op::Sinh: case Op::Cosh: case Op::Tanh: case Op::Asinh: case Op::Erf: case Op::Erfc: case Op::Erfi: case Op::Sinc:
         return all_continuous();
     case Op::Add: case Op::Sub: case Op::Mul: case Op::Min: case Op::Max: case Op::Hypot:
+    case Op::RankedMin: case Op::RankedMax:
         return all_continuous();
     case Op::Div:
         return all_continuous() && nonzero(*e.args[1]);
     case Op::Sqrt:
         return continuous_on_box(*e.args[0], args) && nonneg(*e.args[0]);
+    case Op::Asin: case Op::Acos: {
+        if (!all_continuous()) return false;
+        double lo, hi; if (!arg_bounds(lo, hi)) return false;
+        return lo >= -1.0 && hi <= 1.0;
+    }
+    case Op::Atanh: {
+        if (!all_continuous()) return false;
+        double lo, hi; if (!arg_bounds(lo, hi)) return false;
+        return lo > -1.0 && hi < 1.0;
+    }
+    case Op::Acosh: {
+        if (!all_continuous()) return false;
+        double lo, hi; if (!arg_bounds(lo, hi)) return false;
+        return lo >= 1.0;
+    }
+    case Op::Acsc: case Op::Asec: {
+        if (!all_continuous() || e.args.empty() || !nonzero(*e.args[0])) return false;
+        IVal v = eval_real(*e.args[0], args);
+        double lo, hi; bounds_d(v.a.raw(), lo, hi);
+        if (lo < 0.0 && hi > 0.0) return false;
+        double alo = 1.0 / hi, ahi = 1.0 / lo; if (alo > ahi) std::swap(alo, ahi);
+        return alo >= -1.0 && ahi <= 1.0;
+    }
+    case Op::Acot: case Op::Csch: case Op::Coth:
+        return all_continuous() && e.args.size() == 1 && nonzero(*e.args[0]);
+    case Op::Sech:
+        return all_continuous();
+    case Op::LogBase:
+        return all_continuous() && e.args.size() == 2 && positive(*e.args[0]) && positive(*e.args[1]);
     case Op::Log:
         return continuous_on_box(*e.args[0], args) && positive(*e.args[0]);
     case Op::Tan: {
@@ -140,6 +178,7 @@ struct ImplicitRenderer {
     const RenderOptions &opt;
     int w = 0, h = 0;
     double xmin = 0, xmax = 0, ymin = 0, ymax = 0, dx = 0, dy = 0;
+    double xoff = 0, yoff = 0;
     uint64_t eval_count = 0;
     bool timed_out = false;
     Clock::time_point deadline;
@@ -155,6 +194,11 @@ struct ImplicitRenderer {
         w = o.width; h = o.height;
         xmin = o.xmin; xmax = o.xmax; ymin = o.ymin; ymax = o.ymax;
         dx = (xmax - xmin) / w; dy = (ymax - ymin) / h;
+        // Nudge the sampling grid by a tiny fraction of a pixel so curves that
+        // coincide with simple coordinates (y = 0, x = 0, tan poles, ...) fall
+        // inside a pixel cell instead of exactly on a cell boundary, which
+        // would otherwise leave that row/column permanently uncertain.
+        xoff = dx * 1.0e-4; yoff = dy * 2.7e-4;
         state.assign((size_t)w * (size_t)h, 0);
         if (rel.type == RelationType::ExplicitX && rel.ast && rel.ast->op == Op::Eq) {
             const Expr &a = *rel.ast->args[0], &b = *rel.ast->args[1];
@@ -186,8 +230,8 @@ struct ImplicitRenderer {
 
     Box world_box(int j0, int j1, int i0, int i1) const {
         Box b;
-        b.x0 = xmin + dx * j0; b.x1 = xmin + dx * j1;
-        b.y1 = ymax - dy * i0; b.y0 = ymax - dy * i1;
+        b.x0 = xmin + dx * j0 + xoff; b.x1 = xmin + dx * j1 + xoff;
+        b.y1 = ymax - dy * i0 - yoff; b.y0 = ymax - dy * i1 - yoff;
         return b;
     }
 
@@ -233,6 +277,12 @@ struct ImplicitRenderer {
     bool check_ivt(const Expr &e, const Box &b) {
         Args ba = box_args(b);
         if (e.op == Op::Or) return check_ivt(*e.args[0], b) || check_ivt(*e.args[1], b);
+        if (e.op == Op::If) {
+            Tri c = eval_at(*e.args[0], ba);
+            if (c == TRI_TRUE) return check_ivt(*e.args[1], b);
+            if (c == TRI_FALSE) return check_ivt(*e.args[2], b);
+            return false;
+        }
         if (e.op == Op::Eq) {
             if (!continuous_on_box(*e.args[0], ba) || !continuous_on_box(*e.args[1], ba)) return false;
             return signs_at_points(e, b);
@@ -429,14 +479,13 @@ struct ParametricRenderer {
         recurse(m, b, depth + 1);
     }
 
-    void run(RenderResult &res) {
-        infer_parametric_t_range(rel, xmin, xmax, ymin, ymax);
-        if (!(std::isfinite(rel.t_min) && std::isfinite(rel.t_max) && rel.t_max > rel.t_min)) { rel.t_min = 0.0; rel.t_max = 6.283185307179586; }
-        int chunks = 128;
+    void run(RenderResult &res, double t_min, double t_max, int chunks) {
+        if (!(std::isfinite(t_min) && std::isfinite(t_max) && t_max > t_min)) { t_min = 0.0; t_max = 6.283185307179586; }
+        if (chunks < 1) chunks = 1;
         for (int k = 0; k < chunks; ++k) {
             if (expired()) break;
-            double a = rel.t_min + (rel.t_max - rel.t_min) * k / chunks;
-            double b = rel.t_min + (rel.t_max - rel.t_min) * (k + 1) / chunks;
+            double a = t_min + (t_max - t_min) * k / chunks;
+            double b = t_min + (t_max - t_min) * (k + 1) / chunks;
             recurse(a, b, 0);
         }
         int nt = 0, nf = 0, nu = 0;
@@ -444,7 +493,7 @@ struct ParametricRenderer {
         res.width = w; res.height = h; res.pixels = w * h; res.pixels_true = nt; res.pixels_uncertain = nu;
         res.pixels_complete = nt + nf; res.complete = !timed_out; res.eval_count = eval_count;
         res.timed_out = timed_out; res.type = relation_type_name(rel.type);
-        res.t_min = rel.t_min; res.t_max = rel.t_max;
+        res.t_min = t_min; res.t_max = t_max;
         res.rgba.assign((size_t)w * h * 4, 0);
         for (int i = 0; i < h; ++i) for (int j = 0; j < w; ++j) {
             unsigned char s = state[(size_t)i * w + j];
@@ -488,13 +537,109 @@ bool render_relation(Relation &rel, const RenderOptions &opts, RenderResult &out
     RenderOptions o = opts;
     o.width = opts.width * ssaa; o.height = opts.height * ssaa;
     if ((long long)o.width * o.height > 16LL * 1024 * 1024) { ssaa = 1; o.width = opts.width; o.height = opts.height; }
+    int threads = std::max(1, std::min(32, opts.threads));
     RenderResult hi;
     if (rel.type == RelationType::Parametric) {
-        ParametricRenderer r(rel, o);
-        r.run(hi);
+        infer_parametric_t_range(rel, o.xmin, o.xmax, o.ymin, o.ymax);
+        if (!(std::isfinite(rel.t_min) && std::isfinite(rel.t_max) && rel.t_max > rel.t_min)) {
+            rel.t_min = 0.0; rel.t_max = 6.283185307179586;
+        }
+        long long px = (long long)o.width * o.height;
+        if (threads > 1 && px >= 4096) {
+            const int total_chunks = 128;
+            if (threads > total_chunks) threads = total_chunks;
+            std::vector<RenderResult> parts(threads);
+            std::vector<std::thread> workers;
+            workers.reserve(threads);
+            for (int t = 0; t < threads; ++t) {
+                int c0 = total_chunks * t / threads, c1 = total_chunks * (t + 1) / threads;
+                double ta = rel.t_min + (rel.t_max - rel.t_min) * c0 / total_chunks;
+                double tb = rel.t_min + (rel.t_max - rel.t_min) * c1 / total_chunks;
+                workers.emplace_back([&, t, ta, tb, c1, c0]() {
+                    ParametricRenderer r(rel, o);
+                    r.run(parts[t], ta, tb, c1 - c0);
+                });
+            }
+            for (auto &th : workers) th.join();
+            size_t np = (size_t)o.width * o.height;
+            hi.width = o.width; hi.height = o.height; hi.pixels = (int)np;
+            hi.rgba.assign(np * 4, 0);
+            hi.eval_count = 0; hi.timed_out = false;
+            for (int t = 0; t < threads; ++t) {
+                hi.eval_count += parts[t].eval_count;
+                hi.timed_out = hi.timed_out || parts[t].timed_out;
+                for (size_t p = 0; p < np; ++p) {
+                    unsigned char a = parts[t].rgba[p * 4 + 3];
+                    if (a > hi.rgba[p * 4 + 3]) hi.rgba[p * 4 + 3] = a;
+                }
+            }
+            int nt = 0, nu = 0;
+            for (size_t p = 0; p < np; ++p) {
+                unsigned char a = hi.rgba[p * 4 + 3];
+                if (a == 255) ++nt; else if (a == 105) ++nu;
+            }
+            hi.pixels_true = nt; hi.pixels_uncertain = nu;
+            hi.pixels_complete = (int)np - nu;
+            hi.complete = !hi.timed_out;
+            hi.type = relation_type_name(rel.type);
+            hi.t_min = rel.t_min; hi.t_max = rel.t_max;
+            hi.threads_used = threads;
+        } else {
+            ParametricRenderer r(rel, o);
+            r.run(hi, rel.t_min, rel.t_max, 128);
+            hi.threads_used = 1;
+        }
     } else {
-        ImplicitRenderer r(rel, o);
-        r.run(hi);
+        long long px = (long long)o.width * o.height;
+        if (threads > 1 && o.height >= threads * 4 && px >= 4096) {
+            int strips = std::min(threads, o.height / 4);
+            if (strips < 1) strips = 1;
+            std::vector<RenderResult> parts(strips);
+            std::vector<std::pair<int, int>> ranges(strips);
+            std::vector<std::thread> workers;
+            workers.reserve(strips);
+            double rowH = (o.ymax - o.ymin) / o.height;
+            int row = 0;
+            for (int s = 0; s < strips; ++s) {
+                int rows = o.height / strips + (s < o.height % strips ? 1 : 0);
+                ranges[s] = {row, row + rows};
+                int i0 = row, i1 = row + rows;
+                row = i1;
+                workers.emplace_back([&, s, i0, i1]() {
+                    RenderOptions sub = o;
+                    sub.height = i1 - i0;
+                    sub.threads = 1;
+                    sub.ymax = o.ymax - rowH * i0;
+                    sub.ymin = o.ymax - rowH * i1;
+                    ImplicitRenderer r(rel, sub);
+                    r.run(parts[s]);
+                });
+            }
+            for (auto &th : workers) th.join();
+            hi.width = o.width; hi.height = o.height; hi.pixels = o.width * o.height;
+            hi.rgba.assign((size_t)o.width * o.height * 4, 0);
+            hi.eval_count = 0; hi.pixels_true = 0; hi.pixels_complete = 0;
+            hi.pixels_uncertain = 0; hi.timed_out = false;
+            for (int s = 0; s < strips; ++s) {
+                int i0 = ranges[s].first, rows = ranges[s].second - i0;
+                const auto &pr = parts[s];
+                if ((int)pr.rgba.size() == o.width * rows * 4) {
+                    std::copy(pr.rgba.begin(), pr.rgba.end(), hi.rgba.begin() + (size_t)i0 * o.width * 4);
+                }
+                hi.eval_count += pr.eval_count;
+                hi.pixels_true += pr.pixels_true;
+                hi.pixels_complete += pr.pixels_complete;
+                hi.pixels_uncertain += pr.pixels_uncertain;
+                hi.timed_out = hi.timed_out || pr.timed_out;
+            }
+            hi.complete = (hi.pixels_uncertain == 0) && !hi.timed_out;
+            hi.type = relation_type_name(rel.type);
+            hi.threads_used = strips;
+        } else {
+            ImplicitRenderer r(rel, o);
+            r.run(hi);
+            hi.threads_used = 1;
+        }
     }
     out = std::move(hi);
     if (ssaa > 1) {

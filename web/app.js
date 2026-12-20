@@ -41,9 +41,18 @@
   const RENDER_TIMEOUT_MS = 3000;
   const ZOOM_FACTOR = 1.15;
   const DPR_CAP = 2;
+  const EXPORT_TIMEOUT_MS = 60000;  // export requests get their own, longer timeout
+  const EXPORT_CONCURRENCY = 2;     // parallel export renders, keeps the UI responsive
+  const EXPORT_SETTINGS_KEY = 'graphest.web.export.v1';
   const STORAGE_KEY = 'graphest.web.doc.v1';
   const THEME_KEY = 'graphest.web.theme';
   const MONO = 'ui-monospace, Cascadia Mono, Consolas, monospace';
+
+  // Backend accepts threads 1..32; stay well inside that and inside the CPU budget.
+  function maxThreads() {
+    const hc = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
+    return clamp(Math.round(hc), 1, 8);
+  }
 
   // ---------------------------------------------------------------- dom state
   const $ = (id) => document.getElementById(id);
@@ -194,114 +203,129 @@
     ctx.clearRect(0, 0, cssW, cssH);
     ctx.fillStyle = themeVars['--canvas-bg'] || '#ffffff';
     ctx.fillRect(0, 0, cssW, cssH);
-    if (state.showGrid || state.showAxes) drawGridAndAxes();
+    if (state.showGrid || state.showAxes) {
+      drawGridAndAxes(ctx, cssW, cssH, state.view, themeVars, { scale: 1, showGrid: state.showGrid, showAxes: state.showAxes });
+    }
     for (const rel of state.relations) {
       if (!rel.visible || rel.status !== 'ok' || !rel.bitmap) continue;
       if (!sameView(rel.tintBounds, state.view)) continue; // view moved: discard stale result
-      drawRelationBitmap(rel);
+      drawRelationBitmap(rel, ctx, cssW, cssH, 1);
     }
     updateViewReadout();
+    syncViewInputs();
   }
 
-  function drawGridAndAxes() {
-    const w = cssW, h = cssH;
-    const v = state.view;
+  // Generic grid painter, reused by both the preview and the export.
+  // g: target context, w/h: canvas pixel size, v: world bounds,
+  // colors: CSS-variable map, opts: {scale, showGrid, showAxes}.
+  function drawGridAndAxes(g, w, h, v, colors, opts) {
+    opts = opts || {};
+    const scale = opts.scale || 1;
+    const fs = (n) => Math.max(6, n * scale);
+    const mapX = (x) => (x - v.xmin) / (v.xmax - v.xmin) * w;
+    const mapY = (y) => (v.ymax - y) / (v.ymax - v.ymin) * h;
     const pxPerUnitX = w / (v.xmax - v.xmin);
     const pxPerUnitY = h / (v.ymax - v.ymin);
     const step = niceStep(80 / Math.min(pxPerUnitX, pxPerUnitY));
-    const minor = (step / 5) * Math.min(pxPerUnitX, pxPerUnitY) >= 13 ? step / 5 : null;
-    ctx.lineWidth = 1;
-    ctx.font = '11px ' + MONO;
+    const minor = (step / 5) * Math.min(pxPerUnitX, pxPerUnitY) >= 13 * scale ? step / 5 : null;
+    g.lineWidth = 1;
+    g.font = fs(11) + 'px ' + MONO;
     // minor grid
     if (minor) {
-      ctx.strokeStyle = themeVars['--grid-minor'];
-      ctx.beginPath();
+      g.strokeStyle = colors['--grid-minor'];
+      g.beginPath();
       for (let x = Math.ceil(v.xmin / minor) * minor; x <= v.xmax + 1e-9; x += minor) {
-        const sx = Math.round(screenX(x)) + 0.5;
-        ctx.moveTo(sx, 0); ctx.lineTo(sx, h);
+        const sx = Math.round(mapX(x)) + 0.5;
+        g.moveTo(sx, 0); g.lineTo(sx, h);
       }
       for (let y = Math.ceil(v.ymin / minor) * minor; y <= v.ymax + 1e-9; y += minor) {
-        const sy = Math.round(screenY(y)) + 0.5;
-        ctx.moveTo(0, sy); ctx.lineTo(w, sy);
+        const sy = Math.round(mapY(y)) + 0.5;
+        g.moveTo(0, sy); g.lineTo(w, sy);
       }
-      ctx.stroke();
+      g.stroke();
     }
     // major grid + tick values
-    ctx.strokeStyle = themeVars['--grid-major'];
-    ctx.beginPath();
+    g.strokeStyle = colors['--grid-major'];
+    g.beginPath();
     const xs = [], ys = [];
     for (let x = Math.ceil(v.xmin / step) * step; x <= v.xmax + 1e-9; x += step) {
-      const sx = Math.round(screenX(x)) + 0.5;
+      const sx = Math.round(mapX(x)) + 0.5;
       xs.push(x);
-      ctx.moveTo(sx, 0); ctx.lineTo(sx, h);
+      g.moveTo(sx, 0); g.lineTo(sx, h);
     }
     for (let y = Math.ceil(v.ymin / step) * step; y <= v.ymax + 1e-9; y += step) {
-      const sy = Math.round(screenY(y)) + 0.5;
+      const sy = Math.round(mapY(y)) + 0.5;
       ys.push(y);
-      ctx.moveTo(0, sy); ctx.lineTo(w, sy);
+      g.moveTo(0, sy); g.lineTo(w, sy);
     }
-    ctx.stroke();
-    drawAxes(v, step, xs, ys);
+    g.stroke();
+    drawAxes(g, w, h, v, colors, xs, ys, opts);
   }
 
-  function drawAxes(v, step, xs, ys) {
-    const w = cssW, h = cssH;
-    const y0 = screenY(0);
-    const x0 = screenX(0);
+  // Generic axes + tick-label painter (preview and export share this).
+  function drawAxes(g, w, h, v, colors, xs, ys, opts) {
+    opts = opts || {};
+    const scale = opts.scale || 1;
+    const fs = (n) => Math.max(6, n * scale);
+    const mapX = (x) => (x - v.xmin) / (v.xmax - v.xmin) * w;
+    const mapY = (y) => (v.ymax - y) / (v.ymax - v.ymin) * h;
+    const y0 = mapY(0);
+    const x0 = mapX(0);
     const xIn = y0 >= 0 && y0 <= h;   // x axis (world y = 0) visible?
     const yIn = x0 >= 0 && x0 <= w;   // y axis (world x = 0) visible?
     const axY = xIn ? Math.round(y0) + 0.5 : (y0 < 0 ? 0.5 : h - 0.5);
     const axX = yIn ? Math.round(x0) + 0.5 : (x0 < 0 ? 0.5 : w - 0.5);
     const dashed = !xIn || !yIn;
-    ctx.strokeStyle = themeVars['--axis'];
-    ctx.fillStyle = themeVars['--axis'];
-    if (state.showAxes) {
-      ctx.lineWidth = 1.2;
-      if (dashed) ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(0, axY); ctx.lineTo(w, axY);
-      ctx.moveTo(axX, 0); ctx.lineTo(axX, h);
-      ctx.stroke();
-      ctx.setLineDash([]);
+    g.strokeStyle = colors['--axis'];
+    g.fillStyle = colors['--axis'];
+    if (opts.showAxes !== false) {
+      g.lineWidth = 1.2 * scale;
+      if (dashed) g.setLineDash([4 * scale, 4 * scale]);
+      g.beginPath();
+      g.moveTo(0, axY); g.lineTo(w, axY);
+      g.moveTo(axX, 0); g.lineTo(axX, h);
+      g.stroke();
+      g.setLineDash([]);
       // arrow heads
-      ctx.beginPath();
-      ctx.moveTo(w - 1, axY); ctx.lineTo(w - 9, axY - 3.5); ctx.lineTo(w - 9, axY + 3.5); ctx.closePath(); ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(axX, 1); ctx.lineTo(axX - 3.5, 9); ctx.lineTo(axX + 3.5, 9); ctx.closePath(); ctx.fill();
-      ctx.font = 'italic 12px ' + MONO;
-      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillText('x', w - 12, axY - 9);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText('y', axX + 9, 4);
+      g.beginPath();
+      g.moveTo(w - 1, axY); g.lineTo(w - 9 * scale, axY - 3.5 * scale); g.lineTo(w - 9 * scale, axY + 3.5 * scale); g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(axX, 1); g.lineTo(axX - 3.5 * scale, 9 * scale); g.lineTo(axX + 3.5 * scale, 9 * scale); g.closePath(); g.fill();
+      g.font = 'italic ' + fs(12) + 'px ' + MONO;
+      g.textAlign = 'right'; g.textBaseline = 'middle';
+      g.fillText('x', w - 12 * scale, axY - 9 * scale);
+      g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillText('y', axX + 9 * scale, 4 * scale);
     }
     // tick labels along both axes
-    ctx.font = '10.5px ' + MONO;
-    ctx.fillStyle = themeVars['--muted'];
-    ctx.textAlign = 'center';
-    const labelAbove = axY > h - 26; // axis pinned to bottom edge: labels above the line
+    g.font = fs(10.5) + 'px ' + MONO;
+    g.fillStyle = colors['--muted'];
+    g.textAlign = 'center';
+    const labelAbove = axY > h - 26 * scale; // axis pinned to bottom edge: labels above the line
     for (const x of xs) {
-      const sx = screenX(x);
-      const ly = clamp(xIn ? axY + 6 : (y0 < 0 ? 4 : h - 16), 4, h - 16);
-      ctx.textBaseline = labelAbove ? 'bottom' : 'top';
-      ctx.fillText(fmt(x), sx, xIn ? (labelAbove ? ly - 0 : ly) : ly);
+      const sx = mapX(x);
+      const ly = clamp(xIn ? axY + 6 * scale : (y0 < 0 ? 4 : h - 16 * scale), 4, h - 16 * scale);
+      g.textBaseline = labelAbove ? 'bottom' : 'top';
+      g.fillText(fmt(x), sx, xIn ? (labelAbove ? ly - 0 : ly) : ly);
     }
-    ctx.textAlign = 'right';
-    const labelLeft = axX < 26;
+    g.textAlign = 'right';
+    const labelLeft = axX < 26 * scale;
     for (const y of ys) {
-      const sy = screenY(y);
-      const lx = clamp(yIn ? axX - 6 : (x0 < 0 ? w - 4 : 4), 16, w - 4);
-      ctx.textBaseline = 'middle';
-      ctx.fillText(fmt(y), yIn ? (labelLeft ? lx + 0 : lx) : lx, sy);
+      const sy = mapY(y);
+      const lx = clamp(yIn ? axX - 6 * scale : (x0 < 0 ? w - 4 : 4), 16, w - 4);
+      g.textBaseline = 'middle';
+      g.fillText(fmt(y), yIn ? (labelLeft ? lx + 0 : lx) : lx, sy);
     }
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   }
 
   // thickness is a frontend concern: the backend PNG carries coverage only,
   // so thicker curves are painted as a few sub-pixel-offset copies of the mask.
-  function thicknessOffsets(t) {
+  // `scale` keeps the offsets proportional when painting at export resolution.
+  function thicknessOffsets(t, scale) {
     const pts = [[0, 0]];
     if (t <= 1) return pts;
-    const spacing = 0.8;
+    const spacing = 0.8 * (scale || 1);
     for (let ty = 0; ty < t; ty++) {
       for (let tx = 0; tx < t; tx++) {
         pts.push([(tx - (t - 1) / 2) * spacing, (ty - (t - 1) / 2) * spacing]);
@@ -310,11 +334,24 @@
     return pts;
   }
 
-  function drawRelationBitmap(rel) {
-    const pts = thicknessOffsets(rel.thickness);
-    for (const [dx, dy] of pts) {
-      ctx.drawImage(rel.bitmap, dx, dy, cssW, cssH);
+  // Paint a tinted coverage mask (w x h) onto g, honoring thickness and scale.
+  function drawRelationBitmap(rel, g, w, h, scale) {
+    for (const [dx, dy] of thicknessOffsets(rel.thickness, scale)) {
+      g.drawImage(rel.bitmap, dx, dy, w, h);
     }
+  }
+
+  // Keep only the PNG alpha channel, then fill it with the relation colour.
+  function tintToCanvas(img, w, h, color) {
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.round(w));
+    off.height = Math.max(1, Math.round(h));
+    const octx = off.getContext('2d');
+    octx.drawImage(img, 0, 0, off.width, off.height);
+    octx.globalCompositeOperation = 'source-in';
+    octx.fillStyle = color;
+    octx.fillRect(0, 0, off.width, off.height);
+    return off;
   }
 
   // ---------------------------------------------------------------- render pipeline
@@ -362,6 +399,7 @@
           width: cssW,
           height: cssH,
           ssaa: 1,
+          threads: 1, // previews stay light; exports may raise this in the dialog
           timeout_ms: RENDER_TIMEOUT_MS,
         },
       });
@@ -395,16 +433,8 @@
   // The PNG is a coverage mask (transparent background, curve drawn in any RGB).
   // Keep only its alpha, then fill the relation colour through that mask.
   function tintRelation(rel, img) {
-    const off = document.createElement('canvas');
-    off.width = Math.max(1, Math.round(cssW));
-    off.height = Math.max(1, Math.round(cssH));
-    const octx = off.getContext('2d');
-    octx.drawImage(img, 0, 0, off.width, off.height);
-    octx.globalCompositeOperation = 'source-in';
-    octx.fillStyle = rel.color;
-    octx.fillRect(0, 0, off.width, off.height);
     rel.source = img;
-    rel.bitmap = off;
+    rel.bitmap = tintToCanvas(img, cssW, cssH, rel.color);
     rel.tintBounds = { ...state.view };
   }
 
@@ -573,7 +603,7 @@
 
     const del = document.createElement('button');
     del.type = 'button';
-    del.className = 'icon-btn';
+    del.className = 'del icon-btn'; // '.del' selector used by bindRelationList
     del.title = '删除';
     del.setAttribute('aria-label', '删除关系 ' + rel.relation);
     del.innerHTML = '<svg viewBox=\'0 0 16 16\' aria-hidden=\'true\'><path d=\'M4 4l8 8M12 4l-8 8\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'1.6\' stroke-linecap=\'round\'/></svg>';
@@ -957,6 +987,9 @@
     }
     if (typeof data.showGrid === 'boolean') toggleGrid(data.showGrid);
     if (typeof data.showAxes === 'boolean') toggleAxes(data.showAxes);
+    for (const rel of state.relations) { // abort anything still in flight for removed rows
+      if (rel.controller) { rel.controller.abort(); rel.controller = null; }
+    }
     $('relation-list').textContent = '';
     state.relations = [];
     const rels = Array.isArray(data.relations) ? data.relations : [];
@@ -970,22 +1003,6 @@
     drawScene();
     scheduleRender();
     updateCounts();
-  }
-
-  function exportPng() {
-    if (!canvas.width || !canvas.height) { toast('画布还没有内容'); return; }
-    const off = document.createElement('canvas');
-    off.width = canvas.width;
-    off.height = canvas.height;
-    off.getContext('2d').drawImage(canvas, 0, 0);
-    off.toBlob((blob) => {
-      if (!blob) { toast('导出失败'); return; }
-      const d = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const name = 'graphest-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.png';
-      download(name, blob);
-      toast('已导出 ' + name);
-    }, 'image/png');
   }
 
   // ---------------------------------------------------------------- persistence
@@ -1045,7 +1062,24 @@
       if (file) openDocFile(file);
       e.target.value = '';
     });
-    $('btn-export').addEventListener('click', exportPng);
+    $('btn-export').addEventListener('click', openExportDialog);
+    $('ex-run').addEventListener('click', () => { runExport(); });
+    $('ex-retry').addEventListener('click', () => { runExport(); });
+    $('ex-cancel').addEventListener('click', cancelExport);
+    $('ex-close').addEventListener('click', closeExportDialog);
+    $('export-modal').addEventListener('click', (e) => {
+      if (e.target === $('export-modal')) closeExportDialog(); // backdrop click closes
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('export-modal').hidden) closeExportDialog();
+    });
+    for (const id of ['ex-width', 'ex-height', 'ex-xmin', 'ex-xmax', 'ex-ymin', 'ex-ymax', 'ex-ssaa', 'ex-threads']) {
+      $(id).addEventListener('input', () => {
+        const w = Math.round(Number($('ex-width').value));
+        const h = Math.round(Number($('ex-height').value));
+        if (isFinite(w) && isFinite(h)) $('ex-pixels').textContent = (w * h).toLocaleString() + ' px';
+      });
+    }
     $('btn-rail').addEventListener('click', () => {
       const rail = $('rail');
       const open = rail.classList.toggle('open');
@@ -1057,6 +1091,312 @@
     $('relation-input').addEventListener('input', scheduleParse);
   }
 
+
+  // ---------------------------------------------------------------- view range panel
+  function round6(v) { return parseFloat(v.toPrecision(6)); }
+
+  function syncViewInputs() {
+    const host = document.activeElement && document.activeElement.closest
+      ? document.activeElement.closest('.view-range-block')
+      : null;
+    if (host) return; // don't clobber values while the user is editing them
+    const v = state.view;
+    $('vr-xmin').value = round6(v.xmin);
+    $('vr-xmax').value = round6(v.xmax);
+    $('vr-ymin').value = round6(v.ymin);
+    $('vr-ymax').value = round6(v.ymax);
+  }
+
+  function applyViewInputs() {
+    const box = $('vr-status');
+    box.textContent = '';
+    box.className = 'parse-status';
+    const nums = [$('vr-xmin').value, $('vr-xmax').value, $('vr-ymin').value, $('vr-ymax').value];
+    if (nums.some((s) => !isFinite(Number(s)))) {
+      box.classList.add('err');
+      box.textContent = '请输入四个有效数字。';
+      return;
+    }
+    const xmin = Number(nums[0]), xmax = Number(nums[1]);
+    const ymin = Number(nums[2]), ymax = Number(nums[3]);
+    if (!(xmin < xmax) || !(ymin < ymax)) {
+      box.classList.add('err');
+      box.textContent = '需要 xmin < xmax 且 ymin < ymax。';
+      return;
+    }
+    state.view = { xmin, xmax, ymin, ymax };
+    drawScene();
+    scheduleRender();
+    scheduleSave();
+    box.classList.add('ok');
+    box.textContent = '视图范围已应用';
+    toast('视图范围已应用');
+  }
+
+  function bindViewRange() {
+    $('vr-apply').addEventListener('click', applyViewInputs);
+    $('vr-reset').addEventListener('click', () => {
+      state.view = { ...DEFAULT_VIEW };
+      drawScene();
+      scheduleRender();
+      scheduleSave();
+      syncViewInputs();
+    });
+    for (const id of ['vr-xmin', 'vr-xmax', 'vr-ymin', 'vr-ymax']) {
+      $(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); applyViewInputs(); }
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- export dialog
+  const LIGHT_GRID = { '--grid-minor': 'rgba(27,34,48,0.055)', '--grid-major': 'rgba(27,34,48,0.11)', '--axis': 'rgba(27,34,48,0.45)', '--muted': '#57616f' };
+  const DARK_GRID = { '--grid-minor': 'rgba(231,235,242,0.07)', '--grid-major': 'rgba(231,235,242,0.14)', '--axis': 'rgba(231,235,242,0.55)', '--muted': '#9aa4b5' };
+  const exportRun = { running: false, aborted: false, controllers: [] };
+
+  function exportColorsFor(bg) {
+    return bg === 'dark' ? DARK_GRID : LIGHT_GRID;
+  }
+
+  function exportBgColor(bg) {
+    if (bg === 'white') return '#ffffff';
+    if (bg === 'dark') return '#0d1117';
+    if (bg === 'theme') return themeVars['--canvas-bg'] || (state.theme === 'dark' ? '#0d1117' : '#ffffff');
+    return null; // transparent
+  }
+
+  function defaultExportSettings() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(EXPORT_SETTINGS_KEY) || 'null'); } catch (e) { saved = null; }
+    const v = state.view;
+    const s = saved || {};
+    return {
+      width: clamp(Math.round(s.width) || cssW, 1, 4096),
+      height: clamp(Math.round(s.height) || cssH, 1, 4096),
+      xmin: isFinite(s.xmin) ? s.xmin : v.xmin,
+      xmax: isFinite(s.xmax) ? s.xmax : v.xmax,
+      ymin: isFinite(s.ymin) ? s.ymin : v.ymin,
+      ymax: isFinite(s.ymax) ? s.ymax : v.ymax,
+      ssaa: clamp(Math.round(s.ssaa) || 1, 1, 4),
+      threads: clamp(Math.round(s.threads) || 1, 1, maxThreads()),
+      background: ['transparent', 'white', 'dark', 'theme'].includes(s.background) ? s.background : 'white',
+      showGrid: typeof s.showGrid === 'boolean' ? s.showGrid : state.showGrid,
+      showAxes: typeof s.showAxes === 'boolean' ? s.showAxes : state.showAxes,
+    };
+  }
+
+  function fillExportDialog() {
+    const s = defaultExportSettings();
+    $('ex-width').value = String(s.width);
+    $('ex-height').value = String(s.height);
+    $('ex-xmin').value = round6(s.xmin);
+    $('ex-xmax').value = round6(s.xmax);
+    $('ex-ymin').value = round6(s.ymin);
+    $('ex-ymax').value = round6(s.ymax);
+    $('ex-ssaa').value = String(s.ssaa);
+    const threadsSel = $('ex-threads');
+    threadsSel.textContent = '';
+    for (let t = 1; t <= maxThreads(); t++) {
+      const o = document.createElement('option');
+      o.value = String(t);
+      o.textContent = String(t);
+      threadsSel.appendChild(o);
+    }
+    threadsSel.value = String(s.threads);
+    $('ex-bg').value = s.background;
+    $('ex-grid').checked = s.showGrid;
+    $('ex-axes').checked = s.showAxes;
+    $('ex-pixels').textContent = (s.width * s.height).toLocaleString() + ' px';
+    $('export-error').textContent = '';
+    $('export-error').className = 'modal-error';
+    updateExportButtons();
+  }
+
+  function readExportSettings() {
+    const box = $('export-error');
+    box.textContent = '';
+    box.className = 'modal-error';
+    const width = Math.round(Number($('ex-width').value));
+    const height = Math.round(Number($('ex-height').value));
+    const xmin = Number($('ex-xmin').value), xmax = Number($('ex-xmax').value);
+    const ymin = Number($('ex-ymin').value), ymax = Number($('ex-ymax').value);
+    const ssaa = Math.round(Number($('ex-ssaa').value));
+    const threads = Math.round(Number($('ex-threads').value));
+    if (!isFinite(width) || !isFinite(height) || width < 1 || width > 4096 || height < 1 || height > 4096) {
+      box.textContent = '像素尺寸必须是 1..4096 之间的整数。';
+      return null;
+    }
+    if (!isFinite(xmin) || !isFinite(xmax) || !isFinite(ymin) || !isFinite(ymax) || !(xmin < xmax) || !(ymin < ymax)) {
+      box.textContent = 'XY 范围必须是数字，且 xmin < xmax、ymin < ymax。';
+      return null;
+    }
+    if (!(ssaa >= 1 && ssaa <= 4)) {
+      box.textContent = 'SSAA 必须是 1..4。';
+      return null;
+    }
+    if (!(threads >= 1 && threads <= maxThreads())) {
+      box.textContent = '线程数必须是 1..' + maxThreads() + '。';
+      return null;
+    }
+    return { width, height, xmin, xmax, ymin, ymax, ssaa, threads, background: $('ex-bg').value,
+             showGrid: $('ex-grid').checked, showAxes: $('ex-axes').checked };
+  }
+
+  function updateExportButtons() {
+    const running = exportRun.running;
+    $('ex-run').disabled = running;
+    $('ex-cancel').hidden = !running;
+    $('ex-close').hidden = running;
+    $('ex-retry').hidden = true;
+    $('export-progress').hidden = !running;
+    if (!running) $('export-progress-text').textContent = '';
+  }
+
+  function setExportProgress(done, total, message) {
+    $('export-progress').hidden = false;
+    $('export-progress-text').textContent = message;
+    const pct = total ? Math.round(done / total * 100) : 0;
+    $('export-bar').style.width = pct + '%';
+    $('export-pct').textContent = pct + '%';
+  }
+
+  function openExportDialog() {
+    fillExportDialog();
+    $('export-modal').hidden = false;
+    $('ex-width').focus();
+  }
+
+  function closeExportDialog() {
+    if (exportRun.running) cancelExport();
+    $('export-modal').hidden = true;
+  }
+
+  function cancelExport() {
+    exportRun.aborted = true;
+    for (const c of exportRun.controllers) { try { c.abort(); } catch (e) { /* already gone */ } }
+    setExportProgress(0, 0, '正在取消…');
+  }
+
+  function saveExportSettings(s) {
+    try { localStorage.setItem(EXPORT_SETTINGS_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+  }
+
+  // Render every visible relation at export resolution, then composite and download.
+  async function runExport() {
+    const settings = readExportSettings();
+    if (!settings) return;
+    const rels = state.relations.filter((r) => r.visible);
+    if (!rels.length) {
+      const box = $('export-error');
+      box.textContent = '没有可见关系可导出。';
+      return;
+    }
+    saveExportSettings(settings);
+    exportRun.running = true;
+    exportRun.aborted = false;
+    exportRun.controllers = [];
+    const controllers = exportRun.controllers;
+    const W = settings.width, H = settings.height;
+    const scale = W / Math.max(1, cssW); // keep line/font proportions like the preview
+    const off = document.createElement('canvas');
+    off.width = W; off.height = H;
+    const g = off.getContext('2d');
+    const bgColor = exportBgColor(settings.background);
+    if (bgColor) {
+      g.fillStyle = bgColor;
+      g.fillRect(0, 0, W, H);
+    }
+    if (settings.showGrid || settings.showAxes) {
+      drawGridAndAxes(g, W, H, { xmin: settings.xmin, xmax: settings.xmax, ymin: settings.ymin, ymax: settings.ymax },
+        exportColorsFor(settings.background), { scale, showGrid: settings.showGrid, showAxes: settings.showAxes });
+    }
+    updateExportButtons();
+    setExportProgress(0, rels.length, '正在渲染 0/' + rels.length + '…');
+    const errors = [];
+    let done = 0;
+
+    async function renderOne(rel, index) {
+      const ctrl = new AbortController();
+      controllers.push(ctrl);
+      try {
+        const res = await request(API.render, {
+          method: 'POST',
+          signal: ctrl.signal,
+          timeoutMs: EXPORT_TIMEOUT_MS,
+          body: {
+            relation: rel.relation,
+            bounds: [settings.xmin, settings.xmax, settings.ymin, settings.ymax],
+            width: W,
+            height: H,
+            ssaa: settings.ssaa,
+            threads: settings.threads,
+            timeout_ms: EXPORT_TIMEOUT_MS,
+          },
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (ct.indexOf('image/png') < 0) {
+          let msg = '后端未返回图像（Content-Type: ' + ct + '）';
+          try {
+            const data = await res.json();
+            if (data && data.error && data.error.message) msg = data.error.message;
+          } catch (e) { /* ignore */ }
+          throw new ApiError(msg, res.status);
+        }
+        const img = await loadImage(await res.blob());
+        // alpha mask (uncertain coverage included) tinted with the relation colour
+        const tinted = tintToCanvas(img, W, H, rel.color);
+        drawRelationBitmap({ bitmap: tinted, thickness: rel.thickness }, g, W, H, scale);
+      } catch (err) {
+        if (err && err.cancelled && exportRun.aborted) return; // user cancelled
+        errors.push({ relation: rel.relation, message: err && err.message ? err.message : String(err) });
+      } finally {
+        done++;
+        setExportProgress(done, rels.length, '正在渲染 ' + done + '/' + rels.length + '…');
+      }
+    }
+
+    // limited concurrency so big exports never freeze the UI
+    const queue = rels.map((rel, i) => () => renderOne(rel, i));
+    const workers = [];
+    for (let w = 0; w < Math.min(EXPORT_CONCURRENCY, rels.length); w++) {
+      workers.push((async () => {
+        while (queue.length && !exportRun.aborted) {
+          await queue.shift()();
+        }
+      })());
+    }
+    await Promise.all(workers);
+
+    exportRun.running = false;
+    exportRun.controllers = [];
+    if (exportRun.aborted) {
+      const box = $('export-error');
+      box.textContent = '导出已取消。';
+      updateExportButtons();
+      return;
+    }
+    if (errors.length) {
+      const box = $('export-error');
+      box.textContent = errors.length + ' 条渲染失败：' + errors[0].relation + ' — ' + errors[0].message;
+      updateExportButtons();
+      $('ex-retry').hidden = false;
+      return;
+    }
+    off.toBlob((blob) => {
+      if (!blob) {
+        const box = $('export-error');
+      box.textContent = '导出失败：无法编码 PNG。';
+        updateExportButtons();
+        return;
+      }
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const name = 'graphest-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.png';
+      download(name, blob);
+      toast('已导出 ' + name + '（' + W + '×' + H + '）');
+      $('export-modal').hidden = true;
+    }, 'image/png');
+  }
   // ---------------------------------------------------------------- init
   function init() {
     let theme = 'light';
@@ -1065,6 +1405,7 @@
     refreshThemeVars();
     bindToolbar();
     bindRelationList();
+    bindViewRange();
     bindCanvas();
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => resizeCanvas()).observe($('canvas-wrap'));

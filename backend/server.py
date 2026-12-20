@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import os
+import socket
 import sys
 import threading
 import webbrowser
@@ -49,10 +51,25 @@ class GraphestHTTPServer(ThreadingHTTPServer):
         self.examples = examples
         self.verbose = False
 
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """Suppress noisy tracebacks for clients that close/abort connections.
+
+        Browsers routinely abort in-flight render fetches when a relation is
+        deleted, a newer view supersedes it, or the tab closes. That is normal
+        and must not spam the console with socketserver tracebacks.
+        """
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionError, TimeoutError, socket.timeout)):
+            if self.verbose:
+                sys.stderr.write("[http] client disconnected (%s)\n" % (exc,))
+            return
+        super().handle_error(request, client_address)
+
 
 class GraphestHandler(BaseHTTPRequestHandler):
     server_version = "Graphest/0.1"
     protocol_version = "HTTP/1.1"
+    timeout = 65  # close idle keep-alive sockets instead of pinning threads forever
     server: GraphestHTTPServer
 
     def log_message(self, fmt: str, *args: Any) -> None:
@@ -208,6 +225,8 @@ class GraphestHandler(BaseHTTPRequestHandler):
             "upstream_version": "2.3.1",
             "library": Path(info.get("library", "")).name,
             "python": sys.version.split()[0],
+            "cpu_count": os.cpu_count() or 1,
+            "max_threads": 32,
         })
 
     def _handle_parse(self) -> None:
@@ -251,8 +270,9 @@ class GraphestHandler(BaseHTTPRequestHandler):
         height = body.get("height", 512)
         ssaa = body.get("ssaa", 1)
         timeout_ms = body.get("timeout_ms", 2000)
+        threads = body.get("threads", 1)
         try:
-            png, stats = core_bridge.render_png(relation, bounds, width, height, ssaa, timeout_ms)
+            png, stats = core_bridge.render_png(relation, bounds, width, height, ssaa, timeout_ms, threads)
         except core_bridge.CoreParseError as exc:
             self._send_api_error(400, exc.message, start=exc.start, end=exc.end)
             return
@@ -269,6 +289,7 @@ class GraphestHandler(BaseHTTPRequestHandler):
             "X-Graphest-Time-Ms": str(stats.get("time_ms", "")),
             "X-Graphest-Pixels-True": str(stats.get("pixels_true", 0)),
             "X-Graphest-Pixels-Uncertain": str(stats.get("pixels_uncertain", 0)),
+            "X-Graphest-Threads": str(stats.get("threads", 1)),
         }
         self._send_bytes(200, png, "image/png", extra)
 

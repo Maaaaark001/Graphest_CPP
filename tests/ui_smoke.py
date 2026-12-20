@@ -11,12 +11,14 @@ def main():
     console_errors = []
     page_errors = []
     render_responses = []
+    export_requests = []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
         page.on("pageerror", lambda err: page_errors.append(str(err)))
         page.on("response", lambda resp: render_responses.append((resp.request.method, resp.url, resp.status, resp.headers.get("content-type", ""))) if "/api/" in resp.url else None)
+        page.on("request", lambda req: export_requests.append(req.post_data) if req.url.endswith("/api/render") and req.post_data else None)
         page.goto(BASE, wait_until="networkidle", timeout=30000)
         page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
         assert page.locator("#relation-list > li").count() == 1, "default relation missing"
@@ -46,6 +48,28 @@ def main():
         page.wait_for_function("document.querySelectorAll('#relation-list > li').length === 3", timeout=10000)
         page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
 
+        # Delete button removes an existing relation (regression for dead .del handler).
+        page.fill("#relation-input", "y = x^3")
+        page.wait_for_function("document.querySelector('#parse-status').textContent.trim().length > 0", timeout=10000)
+        page.press("#relation-input", "Enter")
+        page.wait_for_function("document.querySelectorAll('#relation-list > li').length === 4", timeout=10000)
+        page.click("#relation-list > li:last-child .del")
+        page.wait_for_function("document.querySelectorAll('#relation-list > li').length === 3", timeout=10000)
+        page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+
+        # View range panel applies exact bounds and syncs the status readout.
+        page.fill("#vr-xmin", "-5")
+        page.fill("#vr-xmax", "5")
+        page.fill("#vr-ymin", "-4")
+        page.fill("#vr-ymax", "4")
+        page.click("#vr-apply")
+        page.wait_for_function("document.querySelector('#view-readout').textContent.includes('-5') && document.querySelector('#view-readout').textContent.includes('-4')", timeout=10000)
+        page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+        page.click("#vr-reset")
+        page.wait_for_function("document.querySelector('#view-readout').textContent.includes('-10')", timeout=10000)
+        page.wait_for_timeout(400)
+        page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
+
         # Zoom invalidates and re-renders all relations.
         view_before = page.locator("#view-readout").inner_text()
         page.click("#btn-zoom-in")
@@ -68,14 +92,25 @@ def main():
         assert len(doc.get("relations", [])) == 3, "saved doc should contain three relations"
         assert doc.get("theme") == "dark"
 
-        # Export PNG via download.
-        with page.expect_download(timeout=15000) as dl_info:
-            page.click("#btn-export")
+        # Export dialog: custom size, SSAA, threads, then download.
+        page.click("#btn-export")
+        page.wait_for_function("!document.querySelector('#export-modal').hidden", timeout=5000)
+        threads_opts = page.eval_on_selector_all("#ex-threads option", "els => els.map(e => e.value)")
+        assert threads_opts, "export thread selector has no options"
+        page.fill("#ex-width", "640")
+        page.fill("#ex-height", "480")
+        page.select_option("#ex-ssaa", "2")
+        page.select_option("#ex-threads", threads_opts[-1])
+        export_requests.clear()
+        with page.expect_download(timeout=60000) as dl_info:
+            page.click("#ex-run")
         dl = dl_info.value
         png_path = OUT / "ui-export.png"
         dl.save_as(str(png_path))
         png = png_path.read_bytes()
         assert png.startswith(b"\x89PNG"), "exported file is not a PNG"
+        assert len(png) > 1000, "exported PNG unexpectedly tiny"
+        assert any('"width":640' in (d or '') and '"height":480' in (d or '') and '"ssaa":2' in (d or '') and ('"threads":' + threads_opts[-1]) in (d or '') for d in export_requests), export_requests
 
         page.wait_for_timeout(600)
         page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)

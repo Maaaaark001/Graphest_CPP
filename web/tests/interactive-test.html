@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset='utf-8'><title>harness</title></head>
+<body>
+<iframe id='f' src='../index.html' style='width:1200px;height:700px'></iframe>
+<pre id='out'></pre>
+<script>
+(() => {
+  const out = document.getElementById('out');
+  const log = (s) => { out.textContent += s + '\n'; };
+  window.addEventListener('error', (e) => log('JSERROR: ' + e.message));
+  const f = document.getElementById('f');
+  const ready = new Promise((res) => f.addEventListener('load', res));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  ready.then(async () => {
+    const d = f.contentWindow.document;
+    const w = f.contentWindow;
+    await sleep(900); // let init + first render settle
+    log('rows=' + d.querySelectorAll('li.rel').length);
+    log('vr-xmin=' + d.getElementById('vr-xmin').value);
+    // 1) delete the default relation via the delete button
+    const del = d.querySelector('li.rel .del');
+    log('del found=' + !!del);
+    del.click();
+    await sleep(100);
+    log('rows after delete=' + d.querySelectorAll('li.rel').length);
+    // 2) add a relation via input + Enter
+    const input = d.getElementById('relation-input');
+    input.value = 'y = x^2';
+    input.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true }));
+    await sleep(600);
+    log('parse-status=' + d.getElementById('parse-status').textContent);
+    input.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await sleep(300);
+    log('rows after add=' + d.querySelectorAll('li.rel').length);
+    log('rel-text=' + (d.querySelector('li.rel .rel-text') || {}).textContent);
+    // 3) export dialog flow
+    d.getElementById('btn-export').click();
+    log('modal hidden=' + d.getElementById('export-modal').hidden);
+    d.getElementById('ex-run').click();
+    let exportDone = false;
+    for (let i = 0; i < 40; i++) {
+      await sleep(500);
+      if (d.getElementById('export-modal').hidden) { exportDone = true; break; }
+    }
+    log('modal hidden after export=' + d.getElementById('export-modal').hidden);
+    log('export-error=' + d.getElementById('export-error').textContent);
+    log('export progress text=' + d.getElementById('export-progress-text').textContent);
+    // 4) view range apply
+    d.getElementById('vr-xmin').value = '-5';
+    d.getElementById('vr-xmax').value = '5';
+    d.getElementById('vr-ymin').value = '-2';
+    d.getElementById('vr-ymax').value = '2';
+    d.getElementById('vr-apply').click();
+    await sleep(200);
+    log('view-readout=' + d.getElementById('view-readout').textContent);
+    // 5) visibility toggle hides the row render
+    const vis = d.querySelector('li.rel .vis input');
+    vis.checked = false;
+    vis.dispatchEvent(new f.contentWindow.Event('change', { bubbles: true }));
+    await sleep(150);
+    log('status after hide=' + (d.querySelector('li.rel .rel-status-text') || {}).textContent);
+    log('DONE');
+  });
+})();
+</script></body></html>

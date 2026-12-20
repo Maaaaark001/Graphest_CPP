@@ -111,6 +111,15 @@ def _load_library() -> ctypes.CDLL:
             ctypes.POINTER(ctypes.c_size_t),
         ]
         lib.gp_render_png.restype = GPResult
+        lib.gp_render_png_ex.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_char_p, ctypes.c_char_p,
+            ctypes.POINTER(ctypes.POINTER(ctypes.c_ubyte)),
+            ctypes.POINTER(ctypes.c_size_t),
+        ]
+        lib.gp_render_png_ex.restype = GPResult
         lib.gp_free.argtypes = [ctypes.c_void_p]
         lib.gp_free.restype = None
         lib.gp_free_png.argtypes = [ctypes.c_void_p]
@@ -201,6 +210,7 @@ def render_png(
     height: int,
     ssaa: int = 1,
     timeout_ms: int = 2000,
+    threads: int = 1,
 ) -> Tuple[bytes, Dict[str, Any]]:
     """Render a relation to transparent RGBA PNG bytes plus native statistics."""
     data = _as_bytes(relation, "relation")
@@ -212,13 +222,14 @@ def render_png(
     width = _integer(width, "width", 1, 4096)
     height = _integer(height, "height", 1, 4096)
     ssaa = _integer(ssaa, "ssaa", 1, 4)
+    threads = _integer(threads, "threads", 1, 32)
     timeout_ms = _integer(timeout_ms, "timeout_ms", 1, 60000)
     lib = _load_library()
     png_ptr = ctypes.POINTER(ctypes.c_ubyte)()
     png_len = ctypes.c_size_t(0)
     with _CORE_SEMAPHORE:
-        result = lib.gp_render_png(
-            data, xmin, xmax, ymin, ymax, width, height, ssaa, timeout_ms,
+        result = lib.gp_render_png_ex(
+            data, xmin, xmax, ymin, ymax, width, height, ssaa, threads, timeout_ms,
             None, None, ctypes.byref(png_ptr), ctypes.byref(png_len),
         )
         try:

@@ -71,7 +71,7 @@ IVal div_by_interval_containing_zero(const IVal &a, const IVal &b) {
     bool a_nonneg = alo >= 0.0;
     bool a_nonpos = ahi <= 0.0;
     if (!(a_nonneg || a_nonpos)) return partial_entire();
-    constexpr double BIG = 1e300;
+    constexpr double BIG = 1e9;
     if (blo >= 0.0) {
         if (bhi <= 0.0) return none_val();
         if (a_nonneg) return make_val(make_interval(alo / bhi, BIG), d);
@@ -87,6 +87,11 @@ IVal div_by_interval_containing_zero(const IVal &a, const IVal &b) {
 IVal inv_val(const IVal &a) {
     if (a.def == DEF_NONE) return none_val();
     if (is_exact_zero(a.a.raw())) return none_val();
+    if (!contains_zero(a.a.raw())) {
+        Arb r; arb_inv(r.raw(), a.a.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), a.def);
+    }
     return div_by_interval_containing_zero(make_val(Arb(1.0), DEF_FULL), a);
 }
 IVal div_vals(const IVal &a, const IVal &b) {
@@ -124,7 +129,7 @@ IVal log_val(const IVal &x) {
         arb_log(r.raw(), hb.raw(), PREC);
         if (!arb_valid(r.raw())) return partial_entire();
         double rlo, rhi; bounds_d(r.raw(), rlo, rhi);
-        return make_val(make_interval(-1e300, rhi), DEF_PARTIAL);
+        return make_val(make_interval(-1e9, rhi), DEF_PARTIAL);
     }
     Arb r; arb_log(r.raw(), x.a.raw(), PREC);
     if (!arb_valid(r.raw())) return partial_entire();
@@ -135,55 +140,94 @@ IVal sqrt_val(const IVal &x) {
     if (x.def == DEF_NONE) return none_val();
     double lo, hi; bounds_d(x.a.raw(), lo, hi);
     if (hi < 0.0) return none_val();
-    IVal in = x; Def nd = x.def;
-    if (lo < 0.0) {
-        Arb z(0.0), inf = Arb::entire(), clipped; bool part = false;
-        if (!arb_clip(clipped, x.a.raw(), z.raw(), inf.raw(), part)) return none_val();
-        in.a = std::move(clipped); nd = DEF_PARTIAL;
+    if (lo >= 0.0) {
+        Arb r; arb_sqrt(r.raw(), x.a.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), x.def);
     }
-    Arb r; arb_sqrt(r.raw(), in.a.raw(), PREC);
+    // Domain partially negative: range is [0, sqrt(hi)].
+    if (!std::isfinite(hi)) return partial_entire();
+    Arb p(hi), r, z(0.0), u;
+    arb_sqrt(r.raw(), p.raw(), PREC);
     if (!arb_valid(r.raw())) return partial_entire();
-    return make_val(std::move(r), min_def(x.def, nd));
+    arb_union(u.raw(), z.raw(), r.raw(), PREC);
+    return make_val(std::move(u), DEF_PARTIAL);
 }
 
 IVal asin_val(const IVal &x) {
     if (x.def == DEF_NONE) return none_val();
-    Arb lo(-1.0), hi(1.0), clipped; bool part = false;
-    if (!arb_clip(clipped, x.a.raw(), lo.raw(), hi.raw(), part)) return none_val();
-    Arb r; arb_asin(r.raw(), clipped.raw(), PREC);
-    if (!arb_valid(r.raw())) return partial_entire();
-    return make_val(std::move(r), part ? DEF_PARTIAL : x.def);
+    double lo, hi; bounds_d(x.a.raw(), lo, hi);
+    if (hi < -1.0 || lo > 1.0) return none_val();
+    if (lo >= -1.0 && hi <= 1.0) {
+        Arb r; arb_asin(r.raw(), x.a.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), x.def);
+    }
+    double alo = std::max(lo, -1.0), ahi = std::min(hi, 1.0);
+    Arb pa(alo), pb(ahi), ra, rb;
+    arb_asin(ra.raw(), pa.raw(), PREC); arb_asin(rb.raw(), pb.raw(), PREC);
+    if (!arb_valid(ra.raw()) || !arb_valid(rb.raw())) return partial_entire();
+    Arb u; arb_union(u.raw(), ra.raw(), rb.raw(), PREC);
+    return make_val(std::move(u), DEF_PARTIAL);
 }
 IVal acos_val(const IVal &x) {
     if (x.def == DEF_NONE) return none_val();
-    Arb lo(-1.0), hi(1.0), clipped; bool part = false;
-    if (!arb_clip(clipped, x.a.raw(), lo.raw(), hi.raw(), part)) return none_val();
-    Arb r; arb_acos(r.raw(), clipped.raw(), PREC);
-    if (!arb_valid(r.raw())) return partial_entire();
-    return make_val(std::move(r), part ? DEF_PARTIAL : x.def);
+    double lo, hi; bounds_d(x.a.raw(), lo, hi);
+    if (hi < -1.0 || lo > 1.0) return none_val();
+    if (lo >= -1.0 && hi <= 1.0) {
+        Arb r; arb_acos(r.raw(), x.a.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), x.def);
+    }
+    double alo = std::max(lo, -1.0), ahi = std::min(hi, 1.0);
+    Arb pa(alo), pb(ahi), ra, rb;
+    arb_acos(ra.raw(), pa.raw(), PREC); arb_acos(rb.raw(), pb.raw(), PREC);
+    if (!arb_valid(ra.raw()) || !arb_valid(rb.raw())) return partial_entire();
+    Arb u; arb_union(u.raw(), ra.raw(), rb.raw(), PREC);
+    return make_val(std::move(u), DEF_PARTIAL);
 }
 IVal atan_val(const IVal &x) {
     return apply_arb_unary(x, arb_atan);
 }
 IVal acosh_val(const IVal &x) {
     if (x.def == DEF_NONE) return none_val();
-    Arb lo(1.0), hi = Arb::entire(), clipped; bool part = false;
-    if (!arb_clip(clipped, x.a.raw(), lo.raw(), hi.raw(), part)) return none_val();
-    Arb r; arb_acosh(r.raw(), clipped.raw(), PREC);
-    if (!arb_valid(r.raw())) return partial_entire();
-    return make_val(std::move(r), part ? DEF_PARTIAL : x.def);
+    double lo, hi; bounds_d(x.a.raw(), lo, hi);
+    if (hi < 1.0) return none_val();
+    if (lo >= 1.0) {
+        Arb r; arb_acosh(r.raw(), x.a.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), x.def);
+    }
+    if (!std::isfinite(hi)) return partial_entire();
+    Arb pb(hi), rb, z(0.0), u;
+    arb_acosh(rb.raw(), pb.raw(), PREC);
+    if (!arb_valid(rb.raw())) return partial_entire();
+    arb_union(u.raw(), z.raw(), rb.raw(), PREC);
+    return make_val(std::move(u), DEF_PARTIAL);
 }
 IVal atanh_val(const IVal &x) {
     if (x.def == DEF_NONE) return none_val();
     double lo, hi; bounds_d(x.a.raw(), lo, hi);
     if (lo >= 1.0 || hi <= -1.0) return none_val();
-    Def d = x.def;
-    if (lo <= -1.0 || hi >= 1.0) d = DEF_PARTIAL;
-    Arb a(-1.0), b(1.0), clipped; bool part = false;
-    if (!arb_clip(clipped, x.a.raw(), a.raw(), b.raw(), part)) return none_val();
-    Arb r; arb_atanh(r.raw(), clipped.raw(), PREC);
-    if (!arb_valid(r.raw())) return partial_entire();
-    return make_val(std::move(r), min_def(d, part ? DEF_PARTIAL : DEF_FULL));
+    if (lo > -1.0 && hi < 1.0) {
+        Arb r; arb_atanh(r.raw(), x.a.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), x.def);
+    }
+    // Pole at +/-1: return a half-line / finite large surrogate so rendering
+    // near the asymptote can still decide pixels away from the curve.
+    const double BIG = 1e9;
+    double rlo = -BIG, rhi = BIG;
+    if (hi >= 1.0) {
+        double a = std::max(lo, -1.0);
+        if (a > -1.0) { Arb p(a), r; arb_atanh(r.raw(), p.raw(), PREC); double l, h; bounds_d(r.raw(), l, h); rlo = l; }
+        rhi = BIG;
+    } else if (lo <= -1.0) {
+        double b = std::min(hi, 1.0);
+        if (b < 1.0) { Arb p(b), r; arb_atanh(r.raw(), p.raw(), PREC); double l, h; bounds_d(r.raw(), l, h); rhi = h; }
+        rlo = -BIG;
+    }
+    return make_val(make_interval(rlo, rhi), DEF_PARTIAL);
 }
 
 IVal pow_vals(const IVal &base, const IVal &ex, bool real_branch) {

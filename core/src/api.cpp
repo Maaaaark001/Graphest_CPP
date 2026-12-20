@@ -13,7 +13,7 @@
 using namespace gp;
 
 namespace {
-constexpr const char *kVersion = "0.1.0";
+constexpr const char *kVersion = "0.2.0";
 constexpr const char *kUpstreamCommit = "03e878aa176f141c90af264ba5a3a6a70ce6ff47";
 constexpr const char *kUpstreamVersion = "2.3.1";
 
@@ -80,22 +80,25 @@ GP_API gp_result gp_parse(const char *utf8_relation) {
     gp_result r{}; r.ok = 1; r.payload = dup_cstr(js); return r;
 }
 
-GP_API gp_result gp_render_png(const char *utf8_relation,
+GP_API gp_result gp_render_png_ex(const char *utf8_relation,
                                double xmin, double xmax, double ymin, double ymax,
-                               int width, int height, int ssaa, int timeout_ms,
+                               int width, int height, int ssaa, int threads, int timeout_ms,
                                const char *background, const char *foreground,
                                unsigned char **png_data, size_t *png_len) {
-    if (png_data) *png_data = nullptr; if (png_len) *png_len = 0;
+    if (png_data) *png_data = nullptr;
+    if (png_len) *png_len = 0;
     if (!utf8_relation) return make_error(0, 0, "missing relation");
     if (!(xmin < xmax) || !(ymin < ymax) || !std::isfinite(xmin) || !std::isfinite(xmax) || !std::isfinite(ymin) || !std::isfinite(ymax))
         return make_error(0, 0, "invalid bounds: require xmin < xmax and ymin < ymax (finite)");
     if (width < 1 || height < 1 || width > 4096 || height > 4096) return make_error(0, 0, "size must be between 1 and 4096");
-    if (timeout_ms <= 0) timeout_ms = 2000; if (timeout_ms > 60000) timeout_ms = 60000;
+    if (timeout_ms <= 0) timeout_ms = 2000;
+    if (timeout_ms > 60000) timeout_ms = 60000;
     Relation rel; ParseError err;
     if (!parse_relation(utf8_relation, rel, err)) return make_error(err.start, err.end, err.message);
     RenderOptions o; o.xmin = xmin; o.xmax = xmax; o.ymin = ymin; o.ymax = ymax;
-    o.width = width; o.height = height; o.ssaa = ssaa; o.timeout_ms = timeout_ms;
-    if (background) o.background = background; if (foreground) o.foreground = foreground;
+    o.width = width; o.height = height; o.ssaa = ssaa; o.threads = threads; o.timeout_ms = timeout_ms;
+    if (background) o.background = background;
+    if (foreground) o.foreground = foreground;
     RenderResult res;
     if (!render_relation(rel, o, res)) return make_error(0, 0, "rendering failed");
     std::vector<unsigned char> png;
@@ -103,7 +106,8 @@ GP_API gp_result gp_render_png(const char *utf8_relation,
     unsigned char *buf = (unsigned char *)std::malloc(png.size());
     if (!buf) return make_error(0, 0, "out of memory");
     std::memcpy(buf, png.data(), png.size());
-    if (png_data) *png_data = buf; if (png_len) *png_len = png.size();
+    if (png_data) *png_data = buf;
+    if (png_len) *png_len = png.size();
     std::ostringstream js;
     js << "{\"ok\":true,\"type\":\"" << relation_type_name(rel.type) << "\",\"encoder\":\"rgba-alpha\","
        << "\"eval_count\":" << res.eval_count << ",\"pixels\":" << res.pixels
@@ -111,11 +115,20 @@ GP_API gp_result gp_render_png(const char *utf8_relation,
        << ",\"pixels_uncertain\":" << res.pixels_uncertain << ",\"complete\":" << (res.complete ? "true" : "false")
        << ",\"timed_out\":" << (res.timed_out ? "true" : "false")
        << ",\"time_ms\":" << fmt_double(res.time_ms) << ",\"width\":" << res.width << ",\"height\":" << res.height
+       << ",\"threads\":" << res.threads_used
        << ",\"t_min\":" << fmt_double(res.t_min) << ",\"t_max\":" << fmt_double(res.t_max) << "}";
     gp_result r{}; r.ok = 1; r.payload = dup_cstr(js.str()); return r;
 }
 
 GP_API void gp_free(void *p) { std::free(p); }
+GP_API gp_result gp_render_png(const char *utf8_relation,
+                               double xmin, double xmax, double ymin, double ymax,
+                               int width, int height, int ssaa, int timeout_ms,
+                               const char *background, const char *foreground,
+                               unsigned char **png_data, size_t *png_len) {
+    return gp_render_png_ex(utf8_relation, xmin, xmax, ymin, ymax, width, height, ssaa, 1, timeout_ms,
+                            background, foreground, png_data, png_len);
+}
 GP_API void gp_free_png(unsigned char *p) { std::free(p); }
 GP_API const char *gp_version(void) { return kVersion; }
 GP_API const char *gp_upstream_commit(void) { return kUpstreamCommit; }

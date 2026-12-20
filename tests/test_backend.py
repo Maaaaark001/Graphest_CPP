@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.client
+import io
 import json
 import struct
 import threading
@@ -86,6 +87,8 @@ class BackendTests(unittest.TestCase):
         self.assertTrue(data["version"])
         self.assertEqual(len(data["upstream"]), 8)
         self.assertEqual(len(data["upstream_commit"]), 40)
+        self.assertGreaterEqual(data["cpu_count"], 1)
+        self.assertEqual(data["max_threads"], 32)
 
     def test_examples(self):
         status, headers, body = self.get("/api/examples")
@@ -254,6 +257,61 @@ class BackendTests(unittest.TestCase):
         self.assertTrue(stats["ok"])
         self.assertEqual(stats["width"], 96)
         self.assertEqual(stats["type"], "explicit_x")
+
+    def test_render_threads(self):
+        png1, stats1 = core_bridge.render_png("sin(x) = cos(y)", (-10, 10, -10, 10), 192, 192, 1, 4000, 1)
+        png4, stats4 = core_bridge.render_png("sin(x) = cos(y)", (-10, 10, -10, 10), 192, 192, 1, 4000, 4)
+        self.assertEqual(stats1["threads"], 1)
+        self.assertEqual(stats4["threads"], 4)
+        self.assertEqual(png1, png4)
+        status, headers, body = self.post_json("/api/render", {
+            "relation": "x^2 + y^2 = 9", "bounds": [-5, 5, -5, 5],
+            "width": 200, "height": 200, "ssaa": 2, "threads": 4, "timeout_ms": 4000,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("X-Graphest-Threads"), "4")
+        width, height, alpha = decode_png(body)
+        self.assertEqual((width, height), (200, 200))
+        # With SSAA=2 the edge pixels are coverage-averaged, so count any coverage.
+        self.assertGreater(sum(1 for a in alpha if a > 0), 50)
+        self.assertTrue(any(0 < a < 255 for a in alpha), "SSAA should produce partial coverage")
+        for bad in (0, 33, -1, "4", True):
+            status, _, body = self.post_json("/api/render", {
+                "relation": "y = x", "bounds": [-1, 1, -1, 1], "width": 64, "height": 64, "threads": bad,
+            })
+            self.assertEqual(status, 400, bad)
+            self.assertFalse(json.loads(body)["ok"])
+
+    def test_client_abort_is_quiet(self):
+        import sys
+        old_stderr = sys.stderr
+        buf = io.StringIO()
+        sys.stderr = buf
+        try:
+            try:
+                raise ConnectionAbortedError(10053, "host software aborted")
+            except ConnectionAbortedError:
+                self.server.handle_error(None, ("127.0.0.1", 0))
+        finally:
+            sys.stderr = old_stderr
+        self.assertEqual(buf.getvalue(), "")
+
+    def test_render_quality_improvements(self):
+        cases = [
+            ("y = log(x)", True),
+            ("y = sqrt(1 - x^2)", None),
+            ("theta = pi/2", True),
+            ("theta = pi/4", None),
+            ("r = 1 + cos(theta)", None),
+        ]
+        for relation, expect_complete in cases:
+            with self.subTest(relation=relation):
+                png, stats = core_bridge.render_png(relation, (-3, 3, -3, 3), 256, 256, 1, 4000, 4)
+                self.assertTrue(png.startswith(b"\x89PNG"))
+                self.assertGreater(stats["pixels_true"], 100)
+                self.assertLess(stats["pixels_uncertain"], 10)
+                if expect_complete is not None:
+                    self.assertEqual(stats["complete"], expect_complete)
 
 
 if __name__ == "__main__":

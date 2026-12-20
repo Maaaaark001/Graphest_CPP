@@ -905,13 +905,44 @@ bool parse_relation(const std::string &source, Relation &out, ParseError &err) {
 
     // Polar implicit expansion: r, theta -> two Cartesian variants (positive and negative r).
     if (has_any(e, {VarId::R, VarId::Theta})) {
+        // Split the plane at the negative x-axis with half-plane guards so that
+        // atan2 never straddles its branch cut (this is what keeps the negative
+        // x-axis from becoming a permanently uncertain stripe).  Four variants
+        // cover (r > 0 / r < 0) x (principal atan2 / opposite atan2).
         ExprPtr hyp = make_hypot_xy();
-        ExprPtr at = make_atan2_yx();
         ExprPtr neg_hyp = mk(Op::Neg, {clone_expr(hyp)}, 0, 0);
-        ExprPtr th2 = mk(Op::Add, {clone_expr(at), make_pi()}, 0, 0);
-        ExprPtr v1 = substitute_polar(e, hyp, at);
-        ExprPtr v2 = substitute_polar(e, neg_hyp, th2);
-        e = mk(Op::Or, {v1, v2}, 0, 0, ValType::Bool);
+        auto make_atan2 = [](bool negY, bool negX) {
+            ExprPtr ye = negY ? mk(Op::Neg, {make_var(VarId::Y)}, 0, 0) : make_var(VarId::Y);
+            ExprPtr xe = negX ? mk(Op::Neg, {make_var(VarId::X)}, 0, 0) : make_var(VarId::X);
+            return mk(Op::Atan2, {ye, xe}, 0, 0);
+        };
+        ExprPtr at = make_atan2(false, false);
+        ExprPtr anti = make_atan2(true, true);
+        // Guard overlap is widened to 0.05|y|: this makes a pixel column that
+        // contains x = 0 fall inside at least one branch's domain (so vertical
+        // polar rays are certifiable) while still excluding the branch cut
+        // region on the far side of the negative x-axis.
+        ExprPtr eps_abs_y = mk(Op::Mul, {make_num_d(0.05), mk(Op::Abs, {make_var(VarId::Y)}, 0, 0)}, 0, 0);
+        ExprPtr neg_eps_abs_y = mk(Op::Neg, {clone_expr(eps_abs_y)}, 0, 0);
+        ExprPtr cond_right = mk(Op::Gt, {make_var(VarId::X), neg_eps_abs_y}, 0, 0, ValType::Bool);
+        ExprPtr cond_left = mk(Op::Lt, {make_var(VarId::X), eps_abs_y}, 0, 0, ValType::Bool);
+        auto make_false = [](bool value) {
+            auto b = std::make_shared<Expr>();
+            b->op = Op::BoolConst; b->number = Arb(value ? 1.0 : 0.0);
+            b->literal = value ? "true" : "false"; b->type = ValType::Bool;
+            return b;
+        };
+        auto guarded = [&](const ExprPtr &cond, ExprPtr body) {
+            return mk(Op::If, {cond, body, make_false(false)}, 0, 0, ValType::Bool);
+        };
+        ExprPtr th_pi_at = mk(Op::Add, {make_pi(), clone_expr(at)}, 0, 0);
+        ExprPtr th_pi_anti = mk(Op::Add, {make_pi(), clone_expr(anti)}, 0, 0);
+        ExprPtr v11 = guarded(cond_right, substitute_polar(e, hyp, at));
+        ExprPtr v12 = guarded(cond_left, substitute_polar(e, clone_expr(hyp), th_pi_anti));
+        ExprPtr v21 = guarded(cond_left, substitute_polar(e, neg_hyp, anti));
+        ExprPtr v22 = guarded(cond_right, substitute_polar(e, mk(Op::Neg, {clone_expr(hyp)}, 0, 0), th_pi_at));
+        e = mk(Op::Or, {mk(Op::Or, {v11, v12}, 0, 0, ValType::Bool),
+                        mk(Op::Or, {v21, v22}, 0, 0, ValType::Bool)}, 0, 0, ValType::Bool);
     }
     // Free parameters in implicit relations are not supported yet.
     if (has_any(e, {VarId::T, VarId::M, VarId::N})) {

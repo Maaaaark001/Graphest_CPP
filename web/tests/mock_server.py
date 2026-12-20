@@ -51,7 +51,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/health":
-            self._json({"ok": True, "core": "graphest-cpp", "version": "0.1.0",
+            self._json({"ok": True, "core": "graphest-cpp", "version": "0.2.0",
                         "upstream": "2.3.1", "upstream_commit": "stub",
                         "capabilities": ["implicit", "explicit", "parametric", "polar"]})
         elif self.path == "/api/examples":
