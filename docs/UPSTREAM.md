@@ -38,7 +38,7 @@ python scripts/parity.py --file pad --diff-dir build/parity_diff
 python scripts/parity.py --id t_159a7516... --diff-dir build/parity_diff
 ```
 
-最近一次全量结果（2026-12-27，`f4bab6d` 参考图）：282 个用例全部渲染成功，30 个逐像素一致，0 失败，平均像素匹配 96.356%。分类：`constant` 3/3、`dilate` 7/7、`pen_size` 4/4、`pad` 4/4、`ssaa` 6/8 完全一致；`explicit` 99.7%、`parametric` 99.7%、`polar` 99.8%、`examples` 96.7%、`implicit` 95.6%、`functions` 93.9%。剩余差异集中在 `functions.rs` 的特函数（尤其不完全椭圆积分 `Π` 在 `n > 1`、`E(φ, m)`/`F(φ, m)` 的边界）与浮点边界像素的判定时机。
+最近一次全量结果（2026-12-27，`f4bab6d` 参考图）：282 个用例全部渲染成功，33 个逐像素一致，0 失败，平均像素匹配 98.233%。分类：`constant` 3/3、`dilate` 7/7、`pen_size` 4/4、`pad` 4/4、`ssaa` 6/8 完全一致；`explicit` 99.7%、`parametric` 99.7%、`polar` 99.8%、`examples` 96.9%、`implicit` 95.6%、`functions` 97.7%。本轮收紧特函数区间包络：`ψ`/`ψ(2,x)` 用分支单调性端点包络（`ψ(x)` 77.5%→99.0%）；`Li_s(x)`（s>0）单调端点包络（`Li(3,x)` 2.6%→100%）；不完全椭圆积分 `F/E/Π` 用单调性与奇偶性端点包络（`Π(2,x,3/10)` 49.0%→99.4%，`E(x,1)` 100%，`Π(1/2,x,3/10)` 100%）；去掉 `Γ(a,x)` 对非正整数 `a` 的提前退出（`Γ(-1,x)` 49.9%→99.0%）。剩余差异：`root(...)` 多项式根（3 例 0%，需上游 `interval_set_ops/root.rs` 的 Bernstein 定位与分支算法）、`gcd` 的区间扩展、`Li` 在 s ≤ 0 与 x > 1、隐式关系的分支跟踪与 `explicit.rs` 的像素判定时机（如 `y = sin(x)` 在 x≈1e15 处上游因 f64 区间精度给出蓝色带），以及前端 10 项差距（见 `docs/FRONTEND_PARITY.md`）。
 
 ## 跟踪命令
 
@@ -68,7 +68,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 1. 运行 `check`。若返回 2，记录远端 commit；用 `download --commit <sha>` 取得归档并校验 sha256。
 2. 解压新归档到 `upstream/graphest-<sha>/`，对比 `relation/parse/visit/interval_set/arb_interval_set_ops/graph` 与 `Examples.md` 的变更（`git diff` 或上游 release notes）。
 3. 按变更类型移植：
-   - 关系语法/函数：更新 `core/src/parser.cpp` 函数表和 `eval.cpp`；上游 `Examples.md` 更新后运行 `python scripts/extract_examples_md.py` 刷新 `tests/data/examples_md.json` 并补测试用例。当前已知未移植：Tupper interval-set/静态项缓存；非负常数上的弱除法（weak decoration）、Lerch 超越函数与 Rh 函数、上游 TS 渲染器的 `JacobiDerivative`/`JacobiEpsilon` 语法着色与 `reduce_fraction_terms` 化简、前端 `Precision` 边界精度/刻度标签格式化与 `relations.ts` 的内联视口居中；`param_range.rs` 的周期/准周期分析（自由整数参数 `m/n` 只做比较项区间推断）；不完全椭圆积分 `Π(n, m, φ)` 在 `n > 1` 时未使用上游的 `elliptic_pi_reduced`/`elliptic_pi_decomposed` 分解。
+   - 关系语法/函数：更新 `core/src/parser.cpp` 函数表和 `eval.cpp`；上游 `Examples.md` 更新后运行 `python scripts/extract_examples_md.py` 刷新 `tests/data/examples_md.json` 并补测试用例。当前已知未移植：Tupper interval-set/静态项缓存；非负常数上的弱除法（weak decoration）、Lerch 超越函数与 Rh 函数、上游 TS 渲染器的 `JacobiDerivative`/`JacobiEpsilon` 语法着色与 `reduce_fraction_terms` 化简、前端 `Precision` 边界精度/刻度标签格式化与 `relations.ts` 的内联视口居中；`param_range.rs` 的周期/准周期分析（自由整数参数 `m/n` 只做比较项区间推断）；不完全椭圆积分 `Π(n, m, φ)` 在 `n > 1` 时未使用上游的 `elliptic_pi_reduced`/`elliptic_pi_decomposed` 分解；`interval_set_ops/root.rs` 的区间系数多项式根（Bernstein 定位 + 分支）与 `gcd` 的区间扩展；`Li` 在 s ≤ 0 或 x > 1 的上游分解；上游 f64 区间（inari）精度语义（大 x 处的显式判定）。
    - 可靠算法/定义域/采样策略：更新 `render.cpp`、`eval.cpp`、`arb_util.hpp`；重点回归 `y = sqrt(x)`、`y = log(x)`、`y = 1/x`、`y = tan(x)`、`r = 1 + cos(theta)`、`x = t - sin(t) && y = 1 - cos(t)`、`y = if(x < 0, x^2, sin(3x))`。
    - 前端体验/示例：同步 `web/`、`backend/examples.json`。
 4. 更新 `core/src/api.cpp` 的 `kUpstreamCommit` 与 `kUpstreamVersion`，重建内核。
