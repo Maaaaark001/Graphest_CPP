@@ -254,7 +254,7 @@ class GraphestHandler(BaseHTTPRequestHandler):
             "version": info.get("version", __version__),
             "upstream": commit[:8] if commit else "",
             "upstream_commit": commit,
-            "upstream_version": "2.3.1",
+            "upstream_version": info.get("upstream_version", ""),
             "library": Path(info.get("library", "")).name,
             "python": sys.version.split()[0],
             "cpu_count": os.cpu_count() or 1,

@@ -13,9 +13,9 @@
 using namespace gp;
 
 namespace {
-constexpr const char *kVersion = "0.3.0";
-constexpr const char *kUpstreamCommit = "03e878aa176f141c90af264ba5a3a6a70ce6ff47";
-constexpr const char *kUpstreamVersion = "2.3.1";
+constexpr const char *kVersion = "0.4.0";
+constexpr const char *kUpstreamCommit = "33a261e9c625de031e40a12fdfd2ba54ebd8f4a0";
+constexpr const char *kUpstreamVersion = "2.5.0";
 
 char *dup_cstr(const std::string &s) {
     char *p = (char *)std::malloc(s.size() + 1);
@@ -132,5 +132,6 @@ GP_API gp_result gp_render_png(const char *utf8_relation,
 GP_API void gp_free_png(unsigned char *p) { std::free(p); }
 GP_API const char *gp_version(void) { return kVersion; }
 GP_API const char *gp_upstream_commit(void) { return kUpstreamCommit; }
+GP_API const char *gp_upstream_version(void) { return kUpstreamVersion; }
 
 }

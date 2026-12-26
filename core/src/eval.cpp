@@ -1,9 +1,14 @@
 #include "expr.hpp"
 #include "arb_util.hpp"
+#include "jacobi_eval.hpp"
 #include <flint/acb.h>
 #include <flint/acb_hypgeom.h>
 #include <flint/acb_elliptic.h>
 #include <flint/arb_hypgeom.h>
+#include <flint/arb_fmpz_poly.h>
+#include <flint/fmpq.h>
+#include <flint/fmpz_poly.h>
+#include <flint/fmpz_poly_factor.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -75,6 +80,61 @@ bool has_nonpositive_integer_pole(const Arb &x) {
 }
 bool contains_one(const Arb &x) {
     Arb one(1.0); return interval_overlaps(x.raw(), one.raw());
+}
+
+// One real root of a polynomial, with its multiplicity.
+struct PolyRoot { Arb x; long mult; };
+
+// Interval evaluation of a polynomial with the given coefficients.
+void poly_eval_interval(Arb &acc, const std::vector<Arb> &cs, const Arb &x) {
+    arb_set(acc.raw(), cs.back().raw());
+    for (slong i = (slong)cs.size() - 2; i >= 0; --i) {
+        arb_mul(acc.raw(), acc.raw(), x.raw(), PREC);
+        arb_add(acc.raw(), acc.raw(), cs[i].raw(), PREC);
+    }
+}
+
+// All real roots of a polynomial with exact rational coefficients. Returns
+// false when some coefficient is not an exact rational number.
+bool polynomial_real_roots_exact(const std::vector<Arb> &cs, std::vector<PolyRoot> &out) {
+    slong n = (slong)cs.size();
+    for (auto &c : cs) if (!arb_is_exact(c.raw())) return false;
+    fmpz_t den; fmpz_init(den); fmpz_one(den);
+    fmpq_t q; fmpq_init(q);
+    for (auto &c : cs) {
+        arf_get_fmpq(q, arb_midref(c.raw()));
+        fmpz_lcm(den, den, fmpq_denref(q));
+    }
+    fmpz_poly_t poly; fmpz_poly_init(poly);
+    fmpz_t c; fmpz_init(c);
+    for (slong i = 0; i < n; i++) {
+        arf_get_fmpq(q, arb_midref(cs[i].raw()));
+        fmpz_mul(c, den, fmpq_numref(q));
+        fmpz_divexact(c, c, fmpq_denref(q));
+        fmpz_poly_set_coeff_fmpz(poly, i, c);
+    }
+    _fmpz_poly_normalise(poly);
+    if (fmpz_poly_degree(poly) >= 1) {
+        fmpz_poly_factor_t fac; fmpz_poly_factor_init(fac);
+        fmpz_poly_factor_squarefree(fac, poly);
+        for (slong j = 0; j < fac->num; j++) {
+            slong deg = fmpz_poly_degree(fac->p + j);
+            if (deg < 1) continue;
+            arb_ptr roots = _arb_vec_init(deg);
+            slong cnt = arb_fmpz_poly_real_roots(roots, fac->p + j, ARB_FMPZ_POLY_ROOTS_RATIONAL, PREC);
+            for (slong i = 0; i < cnt; i++) {
+                Arb r; arb_set(r.raw(), roots + i);
+                out.push_back({std::move(r), (long)fac->exp[j]});
+            }
+            _arb_vec_clear(roots, deg);
+        }
+        fmpz_poly_factor_clear(fac);
+    }
+    fmpz_clear(c); fmpz_poly_clear(poly); fmpz_clear(den); fmpq_clear(q);
+    std::sort(out.begin(), out.end(), [](const PolyRoot &a, const PolyRoot &b) {
+        return arf_cmp(arb_midref(a.x.raw()), arb_midref(b.x.raw())) < 0;
+    });
+    return true;
 }
 
 IVal mul_vals(const IVal &a, const IVal &b) {
@@ -711,6 +771,69 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         if (!arb_valid(r.raw())) return partial_entire();
         return make_val(std::move(r), min_def(s.def, z.def));
     }
+    case Op::InverseGammaIncReg: case Op::InverseGammaIncLowerReg: {
+        // Q^-1(a, y) and P^-1(a, y): the argument order matches the upstream
+        // functions `Q⁻¹(a, y)` and `P⁻¹(a, y)`, while FLINT takes (s, p/q).
+        IVal a = arg(0), y = arg(1);
+        if (a.def == DEF_NONE || y.def == DEF_NONE) return none_val();
+        if (has_nonpositive_integer_pole(a.a)) return partial_entire();
+        double ylo, yhi; bounds_d(y.a.raw(), ylo, yhi);
+        if (yhi < 0.0 || ylo > 1.0) return none_val();
+        Arb yc = y.a;
+        Def d = min_def(a.def, y.def);
+        if (ylo < 0.0 || yhi > 1.0) {
+            yc = make_interval(std::max(ylo, 0.0), std::min(yhi, 1.0));
+            d = DEF_PARTIAL;
+        }
+        Arb r;
+        if (e.op == Op::InverseGammaIncReg) arb_hypgeom_gamma_upper_inv(r.raw(), a.a.raw(), yc.raw(), PREC);
+        else arb_hypgeom_gamma_lower_inv(r.raw(), a.a.raw(), yc.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), d);
+    }
+    case Op::InverseBetaIncReg: {
+        // I^-1(y, a, b): FLINT takes (a, b, p).
+        IVal y = arg(0), a = arg(1), b = arg(2);
+        if (y.def == DEF_NONE || a.def == DEF_NONE || b.def == DEF_NONE) return none_val();
+        if (has_nonpositive_integer_pole(a.a) || has_nonpositive_integer_pole(b.a)) return partial_entire();
+        double ylo, yhi; bounds_d(y.a.raw(), ylo, yhi);
+        if (yhi < 0.0 || ylo > 1.0) return none_val();
+        Arb yc = y.a;
+        Def d = min_def(y.def, min_def(a.def, b.def));
+        if (ylo < 0.0 || yhi > 1.0) {
+            yc = make_interval(std::max(ylo, 0.0), std::min(yhi, 1.0));
+            d = DEF_PARTIAL;
+        }
+        Arb r;
+        arb_hypgeom_beta_lower_inv(r.raw(), a.a.raw(), b.a.raw(), yc.raw(), PREC);
+        if (!arb_valid(r.raw())) return partial_entire();
+        return make_val(std::move(r), d);
+    }
+    case Op::JacobiSN: case Op::JacobiCN: case Op::JacobiDN: case Op::JacobiNS:
+    case Op::JacobiNC: case Op::JacobiND: case Op::JacobiSC: case Op::JacobiSD:
+    case Op::JacobiCS: case Op::JacobiCD: case Op::JacobiDS: case Op::JacobiDC: {
+        IVal u = arg(0), m = arg(1);
+        if (u.def == DEF_NONE || m.def == DEF_NONE) return none_val();
+        JacP p = JacP::S, q = JacP::N;
+        switch (e.op) {
+        case Op::JacobiSN: p = JacP::S; q = JacP::N; break;
+        case Op::JacobiCN: p = JacP::C; q = JacP::N; break;
+        case Op::JacobiDN: p = JacP::D; q = JacP::N; break;
+        case Op::JacobiNS: p = JacP::N; q = JacP::S; break;
+        case Op::JacobiNC: p = JacP::N; q = JacP::C; break;
+        case Op::JacobiND: p = JacP::N; q = JacP::D; break;
+        case Op::JacobiSC: p = JacP::S; q = JacP::C; break;
+        case Op::JacobiSD: p = JacP::S; q = JacP::D; break;
+        case Op::JacobiCS: p = JacP::C; q = JacP::S; break;
+        case Op::JacobiCD: p = JacP::C; q = JacP::D; break;
+        case Op::JacobiDS: p = JacP::D; q = JacP::S; break;
+        default: p = JacP::D; q = JacP::C; break;
+        }
+        Arb out; bool defined = true;
+        if (!jacobi_detail::jacobi_eval(u.a, m.a, p, q, out, defined)) return partial_entire();
+        Def d = defined ? min_def(u.def, m.def) : DEF_PARTIAL;
+        return make_val(std::move(out), d);
+    }
     case Op::BesselJ: case Op::BesselY: case Op::BesselI: case Op::BesselK: {
         IVal nu = arg(0), z = arg(1);
         if (nu.def == DEF_NONE || z.def == DEF_NONE) return none_val();
@@ -876,6 +999,71 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         double lo = los[ki - 1], hi = his[ki - 1];
         if (!std::isfinite(lo) || !std::isfinite(hi)) return make_val(Arb::entire(), d);
         return make_val(make_interval(lo, hi), d);
+    }
+    case Op::Root: {
+        // The k-th smallest real root of a polynomial, counted with multiplicity.
+        const Expr &lst = *e.args[0];
+        IVal k = arg(1); if (k.def == DEF_NONE) return none_val();
+        long ki = 0; if (!is_exact_si(k.a.raw(), ki) || ki < 1) return none_val();
+        std::vector<Arb> cs; Def d = k.def; bool all_exact = true;
+        for (auto &a : lst.args) {
+            IVal v = eval_real_impl(*a, args); if (v.def == DEF_NONE) return none_val();
+            d = min_def(d, v.def);
+            double lo, hi; bounds_d(v.a.raw(), lo, hi);
+            if (!std::isfinite(lo) || !std::isfinite(hi)) return partial_entire();
+            if (!arb_is_exact(v.a.raw())) all_exact = false;
+            cs.push_back(v.a);
+        }
+        while (!cs.empty() && is_exact_zero(cs.back().raw())) cs.pop_back();
+        long deg = (long)cs.size() - 1;
+        if (deg < 1 || ki > deg) return none_val();
+        std::vector<PolyRoot> roots;
+        if (all_exact) {
+            polynomial_real_roots_exact(cs, roots);
+        } else {
+            std::vector<Arb> mids;
+            for (auto &c : cs) { Arb m; arb_set_arf(m.raw(), arb_midref(c.raw())); mids.push_back(std::move(m)); }
+            polynomial_real_roots_exact(mids, roots);
+        }
+        long pos = 0;
+        std::vector<Arb> cands;
+        for (auto &r : roots) {
+            long mult = r.mult > 0 ? r.mult : 1;
+            if (pos < ki && ki <= pos + mult) cands.push_back(r.x);
+            pos += mult;
+        }
+        if (cands.empty()) return all_exact ? none_val() : partial_entire();
+        if (all_exact) {
+            if (!arb_is_finite(cands[0].raw())) return partial_entire();
+            return make_val(std::move(cands[0]), d);
+        }
+        // Interval coefficients: certify the candidate enclosure against the
+        // interval polynomial (sign change at the ends, monotone inside).
+        std::vector<Arb> dc;
+        for (size_t i = 1; i < cs.size(); ++i) { Arb t; arb_mul_si(t.raw(), cs[i].raw(), (slong)i, PREC); dc.push_back(std::move(t)); }
+        Arb zero(0.0);
+        std::vector<Arb> verified;
+        for (auto &cand : cands) {
+            Arb val; poly_eval_interval(val, cs, cand);
+            if (!interval_overlaps(val.raw(), zero.raw())) continue;
+            Arb dv; poly_eval_interval(dv, dc, cand);
+            if (interval_overlaps(dv.raw(), zero.raw())) continue;
+            double lo, hi; bounds_d(cand.raw(), lo, hi);
+            Arb flo, fhi, la(lo), ha(hi);
+            poly_eval_interval(flo, cs, la);
+            poly_eval_interval(fhi, cs, ha);
+            bool opposite = (arb_is_negative(flo.raw()) && arb_is_positive(fhi.raw())) ||
+                            (arb_is_positive(flo.raw()) && arb_is_negative(fhi.raw()));
+            if (opposite) verified.push_back(cand);
+        }
+        if (verified.empty()) return partial_entire();
+        if (verified.size() == 1) {
+            if (!arb_is_finite(verified[0].raw())) return partial_entire();
+            return make_val(std::move(verified[0]), DEF_PARTIAL);
+        }
+        Arb hull; arb_set(hull.raw(), verified[0].raw());
+        for (size_t i = 1; i < verified.size(); ++i) arb_union(hull.raw(), hull.raw(), verified[i].raw(), PREC);
+        return make_val(std::move(hull), DEF_PARTIAL);
     }
     case Op::If: {
         Tri c = eval_bool_impl(*e.args[0], args);

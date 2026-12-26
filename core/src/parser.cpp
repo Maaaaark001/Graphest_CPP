@@ -79,6 +79,36 @@ std::vector<Token> lex(const std::string &src) {
         if (starts_with(src, i, "⌈")) { push(Tok::CeilL, 3); continue; }
         if (starts_with(src, i, "⌉")) { push(Tok::CeilR, 3); continue; }
         if (starts_with(src, i, "√")) { push(Tok::SqrtTok, 3); continue; }
+        // Unicode superscripts: x² -> x^2, x⁻¹ -> x^(-1).
+        {
+            auto sup_digit = [&](size_t k, int &len) -> char {
+                unsigned char a = (unsigned char)src[k];
+                if (a == 0xC2 && k + 1 < n) {
+                    unsigned char b = (unsigned char)src[k + 1];
+                    if (b == 0xB9) { len = 2; return '1'; }
+                    if (b == 0xB2) { len = 2; return '2'; }
+                    if (b == 0xB3) { len = 2; return '3'; }
+                }
+                if (a == 0xE2 && k + 2 < n && (unsigned char)src[k + 1] == 0x81) {
+                    unsigned char b = (unsigned char)src[k + 2];
+                    if (b >= 0xB0 && b <= 0xB9) { len = 3; return (char)('0' + (b - 0xB0)); }
+                    if (b == 0xBB) { len = 3; return '-'; }
+                }
+                len = 0; return 0;
+            };
+            int l0 = 0; char d0 = sup_digit(i, l0);
+            if (d0) {
+                size_t k = i; std::string digs;
+                while (k < n) {
+                    int l = 0; char d = sup_digit(k, l);
+                    if (!d) break;
+                    digs.push_back(d); k += (size_t)l;
+                }
+                out.push_back({Tok::Caret, "^", st, st});
+                out.push_back({Tok::Number, digs, st, (int)k});
+                i = k; continue;
+            }
+        }
         if (c == '+' ) { push(Tok::Plus, 1); continue; }
         if (c == '-') { push(Tok::Minus, 1); continue; }
         if (c == '*') { push(Tok::Star, 1); continue; }
@@ -109,6 +139,19 @@ std::vector<Token> lex(const std::string &src) {
                         starts_with(src, j, "÷") || starts_with(src, j, "∧") || starts_with(src, j, "∨") ||
                         starts_with(src, j, "¬") || starts_with(src, j, "⌊") || starts_with(src, j, "⌋") ||
                         starts_with(src, j, "⌈") || starts_with(src, j, "⌉") || starts_with(src, j, "√")) break;
+                    // A superscript exponent terminates a variable/constant but not a
+                    // function name (sec⁻¹ stays one identifier).
+                    const std::string sofar = src.substr(st, j - st);
+                    const bool var_like = (sofar == "x" || sofar == "y" || sofar == "r" ||
+                                           sofar == "t" || sofar == "m" || sofar == "n" ||
+                                           sofar == "pi" || sofar == "e" || sofar == "gamma" ||
+                                           sofar == "theta");
+                    if (var_like && (starts_with(src, j, "¹") || starts_with(src, j, "²") ||
+                                     starts_with(src, j, "³") || starts_with(src, j, "⁰") ||
+                                     starts_with(src, j, "⁴") || starts_with(src, j, "⁵") ||
+                                     starts_with(src, j, "⁶") || starts_with(src, j, "⁷") ||
+                                     starts_with(src, j, "⁸") || starts_with(src, j, "⁹") ||
+                                     starts_with(src, j, "⁻"))) break;
                     ++j; continue;
                 }
                 break;
@@ -152,6 +195,7 @@ std::string canonical_name(const std::string &raw) {
         else if (b == "sinh") n = "asinh"; else if (b == "cosh") n = "acosh"; else if (b == "tanh") n = "atanh";
         else if (b == "csch") n = "acsch"; else if (b == "sech") n = "asech"; else if (b == "coth") n = "acoth";
         else if (b == "erf") n = "erfInv"; else if (b == "erfc") n = "erfcInv";
+        else if (b == "P") n = "invP"; else if (b == "Q") n = "invQ"; else if (b == "I") n = "invI";
         else return "";
     }
     return n;
@@ -188,6 +232,14 @@ static const std::map<std::string, FuncSpec> kFuncTable = {
     {"Re", {Op::Re, 1, 1}}, {"Im", {Op::Im, 1, 1}}, {"Arg", {Op::Arg, 1, 1}},
     {"arg", {Op::Arg, 1, 1}}, {"Conj", {Op::Conj, 1, 1}},
     {"rankedMin", {Op::RankedMin, 2, 2}}, {"rankedMax", {Op::RankedMax, 2, 2}},
+    {"smallest", {Op::RankedMin, 2, 2}}, {"largest", {Op::RankedMax, 2, 2}},
+    {"invP", {Op::InverseGammaIncLowerReg, 2, 2}}, {"invQ", {Op::InverseGammaIncReg, 2, 2}},
+    {"invI", {Op::InverseBetaIncReg, 3, 3}},
+    {"root", {Op::Root, 2, 2}},
+    {"sn", {Op::JacobiSN, 2, 2}}, {"cn", {Op::JacobiCN, 2, 2}}, {"dn", {Op::JacobiDN, 2, 2}},
+    {"ns", {Op::JacobiNS, 2, 2}}, {"nc", {Op::JacobiNC, 2, 2}}, {"nd", {Op::JacobiND, 2, 2}},
+    {"sc", {Op::JacobiSC, 2, 2}}, {"sd", {Op::JacobiSD, 2, 2}}, {"cs", {Op::JacobiCS, 2, 2}},
+    {"cd", {Op::JacobiCD, 2, 2}}, {"ds", {Op::JacobiDS, 2, 2}}, {"dc", {Op::JacobiDC, 2, 2}},
 };
 
 // Returns true if the name is a function; fills spec (base overload).
@@ -239,6 +291,9 @@ bool real_only_op(Op op) {
     case Op::Floor: case Op::Ceil: case Op::Round: case Op::Mod: case Op::Gcd: case Op::Lcm:
     case Op::Max: case Op::Min: case Op::Hypot: case Op::Atan2: case Op::RankedMin: case Op::RankedMax:
     case Op::ErfInv: case Op::ErfcInv: case Op::ExpIntegralE:
+    case Op::InverseGammaIncReg: case Op::InverseGammaIncLowerReg: case Op::InverseBetaIncReg:
+    case Op::JacobiSN: case Op::JacobiCN: case Op::JacobiDN: case Op::JacobiNS: case Op::JacobiNC: case Op::JacobiND:
+    case Op::JacobiSC: case Op::JacobiSD: case Op::JacobiCS: case Op::JacobiCD: case Op::JacobiDS: case Op::JacobiDC:
         return true;
     default: return false;
     }
@@ -588,6 +643,11 @@ struct Parser {
                         return fail(t.start, rp, "`rankedMin`/`rankedMax` expects a list and an index"), nullptr;
                     return mk(op, args, t.start, rp);
                 }
+                if (op == Op::Root) {
+                    if (args[0]->type != ValType::List || args[1]->type != ValType::Real)
+                        return fail(t.start, rp, "`root` expects a list and an index"), nullptr;
+                    return mk(op, args, t.start, rp);
+                }
                 if (real_only_op(op)) {
                     for (auto &a : args) { a = require_real(a); if (!a) return nullptr; }
                 } else if (op == Op::Re || op == Op::Im || op == Op::Arg) {
@@ -618,6 +678,10 @@ struct Parser {
                 auto e = std::make_shared<Expr>(); e->op = Op::BoolConst; e->literal = raw; e->start = t.start; e->end = t.end; e->type = ValType::Bool; return e;
             }
             if (raw == "i") return mk(Op::ComplexI, {}, t.start, t.end, ValType::Complex);
+            if (raw == "∞") {
+                auto e = std::make_shared<Expr>(); e->op = Op::Number; e->start = t.start; e->end = t.end;
+                e->type = ValType::Real; arb_pos_inf(e->number.raw()); return e;
+            }
             FuncSpec spec;
             if (lookup_function(raw, spec)) return fail(t.start, t.end, "function `" + raw + "` requires parentheses"), nullptr;
             return fail(t.start, t.end, "unknown identifier `" + raw + "`"), nullptr;

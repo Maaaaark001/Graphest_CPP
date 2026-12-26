@@ -44,6 +44,7 @@ GP_API void gp_free(void *p);
 GP_API void gp_free_png(unsigned char *p);
 GP_API const char *gp_version(void);
 GP_API const char *gp_upstream_commit(void);
+GP_API const char *gp_upstream_version(void);
 
 #ifdef __cplusplus
 }

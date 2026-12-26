@@ -1,0 +1,12 @@
+prefix=C:/Users/Administrator/Documents/C_Code/graphest/third_party/flint-e04444e/install
+exec_prefix=${prefix}
+includedir=${prefix}/include
+libdir=${prefix}/lib
+
+Name: flint
+Description: Fast Library for Number Theory
+Version: 3.7.0
+URL: https://flintlib.org/
+Requires: gmp >= 6.2.1 mpfr >= 4.1.0
+Cflags: -I${includedir}
+Libs: -L${libdir} -lflint

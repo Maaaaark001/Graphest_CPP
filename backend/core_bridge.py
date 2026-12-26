@@ -128,6 +128,8 @@ def _load_library() -> ctypes.CDLL:
         lib.gp_version.restype = ctypes.c_char_p
         lib.gp_upstream_commit.argtypes = []
         lib.gp_upstream_commit.restype = ctypes.c_char_p
+        lib.gp_upstream_version.argtypes = []
+        lib.gp_upstream_version.restype = ctypes.c_char_p
 
         _LIB = lib
         _DLL_PATH = path
@@ -162,7 +164,8 @@ def version_info() -> Dict[str, Any]:
     lib = _load_library()
     version = (lib.gp_version() or b"").decode("utf-8", errors="replace")
     commit = (lib.gp_upstream_commit() or b"").decode("utf-8", errors="replace")
-    return {"version": version, "upstream_commit": commit, "library": str(_DLL_PATH)}
+    upstream_version = (lib.gp_upstream_version() or b"").decode("utf-8", errors="replace")
+    return {"version": version, "upstream_commit": commit, "upstream_version": upstream_version, "library": str(_DLL_PATH)}
 
 
 def parse(relation: str) -> Dict[str, Any]:

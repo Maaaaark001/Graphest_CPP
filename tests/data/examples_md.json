@@ -160,7 +160,7 @@
     {
       "name": "Examples taken from [Tup01]",
       "section": "Examples taken from [Tup01]",
-      "relation": "0.15 > |rankedMin([cos(8y), cos(4(y-sqrt(3)x)), cos(4(y+sqrt(3)x))], 2) - cos(⌊3/π mod(atan2(y,x),2π) - 0.5⌋) - 0.1| ∧ rankedMin([|2x|, |x-sqrt(3)y|, |x+sqrt(3)y|], 2) < 10"
+      "relation": "0.15 > |smallest([cos(8y), cos(4(y-sqrt(3)x)), cos(4(y+sqrt(3)x))], 2) - cos(⌊3/π mod(atan2(y,x),2π) - 0.5⌋) - 0.1| ∧ smallest([|2x|, |x-sqrt(3)y|, |x+sqrt(3)y|], 2) < 10"
     },
     {
       "name": "Examples taken from [GrafEq Reviews](http://www.peda.com/grafeq/reviews.html)",

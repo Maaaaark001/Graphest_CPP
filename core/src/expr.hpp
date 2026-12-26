@@ -31,6 +31,10 @@ enum class Op {
     Re, Im, Arg, Conj, ComplexI,
     RankedMin, RankedMax,
     If, Boole,
+    InverseGammaIncReg, InverseGammaIncLowerReg, InverseBetaIncReg,
+    JacobiSN, JacobiCN, JacobiDN, JacobiNS, JacobiNC, JacobiND,
+    JacobiSC, JacobiSD, JacobiCS, JacobiCD, JacobiDS, JacobiDC,
+    Root,
     BoolConst, Eq, Ne, Lt, Le, Gt, Ge, And, Or, Not,
     List
 };

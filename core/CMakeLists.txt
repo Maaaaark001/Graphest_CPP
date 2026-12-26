@@ -11,16 +11,20 @@ endif()
 
 # MSYS2 UCRT64 math libraries. FLINT/OpenBLAS are kept in third_party/msys2_local
 # so the system MSYS2 installation does not need to be upgraded.
+# FLINT is the pinned upstream snapshot (3.7.0-dev, includes inverse incomplete
+# gamma/beta); the rest (GMP/MPFR/OpenBLAS/zlib) comes from msys2_local.
 set(MSYS_UCRT "C:/msys64/ucrt64")
-set(FLINT_LOCAL "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/msys2_local/ucrt64")
+set(MSYS2_LOCAL "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/msys2_local/ucrt64")
+set(FLINT_LOCAL "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/flint-e04444e/install")
 
 include_directories(
   ${CMAKE_CURRENT_SOURCE_DIR}/include
   ${CMAKE_CURRENT_SOURCE_DIR}/src
   ${FLINT_LOCAL}/include
+  ${MSYS2_LOCAL}/include
   ${MSYS_UCRT}/include
 )
-link_directories(${FLINT_LOCAL}/lib ${MSYS_UCRT}/lib)
+link_directories(${FLINT_LOCAL}/lib ${MSYS2_LOCAL}/lib ${MSYS_UCRT}/lib)
 
 set(CORE_SOURCES
   src/parser.cpp
@@ -44,17 +48,17 @@ target_link_libraries(graphest-core PRIVATE graphest_core)
 # tweaks. All files live in third_party/msys2_local/ucrt64/bin so the output
 # directory is self-contained and the Python backend can load the DLL directly.
 set(RUNTIME_DLLS
-  "${FLINT_LOCAL}/bin/libflint-24.dll"
-  "${FLINT_LOCAL}/bin/libopenblas.dll"
-  "${FLINT_LOCAL}/bin/libgfortran-5.dll"
-  "${FLINT_LOCAL}/bin/libquadmath-0.dll"
-  "${FLINT_LOCAL}/bin/libgcc_s_seh-1.dll"
-  "${FLINT_LOCAL}/bin/libstdc++-6.dll"
-  "${FLINT_LOCAL}/bin/zlib1.dll"
-  "${FLINT_LOCAL}/bin/libgmp-10.dll"
-  "${FLINT_LOCAL}/bin/libmpfr-6.dll"
-  "${FLINT_LOCAL}/bin/libgomp-1.dll"
-  "${FLINT_LOCAL}/bin/libwinpthread-1.dll"
+  "${FLINT_LOCAL}/bin/libflint-25.dll"
+  "${MSYS2_LOCAL}/bin/libopenblas.dll"
+  "${MSYS2_LOCAL}/bin/libgfortran-5.dll"
+  "${MSYS2_LOCAL}/bin/libquadmath-0.dll"
+  "${MSYS2_LOCAL}/bin/libgcc_s_seh-1.dll"
+  "${MSYS2_LOCAL}/bin/libstdc++-6.dll"
+  "${MSYS2_LOCAL}/bin/zlib1.dll"
+  "${MSYS2_LOCAL}/bin/libgmp-10.dll"
+  "${MSYS2_LOCAL}/bin/libmpfr-6.dll"
+  "${MSYS2_LOCAL}/bin/libgomp-1.dll"
+  "${MSYS2_LOCAL}/bin/libwinpthread-1.dll"
 )
 add_custom_command(TARGET graphest_core POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
