@@ -1013,8 +1013,9 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         return make_val(std::move(re), d);
     }
     case Op::EllipticPi: {
-        // Complete third kind. Domain: m < 1, n != 1. For n > 1 the real part of
-        // acb_elliptic_pi is the Cauchy principal value (upstream arb_elliptic_pi).
+        // Complete third kind. Domain: m < 1, n != 1 (upstream
+        // elliptic_pi_complete_domain). For n > 1 the reported value is the real
+        // part, i.e. the Cauchy principal value.
         IVal n = arg(0), m = arg(1);
         if (n.def == DEF_NONE || m.def == DEF_NONE) return none_val();
         double nlo, nhi, mlo, mhi;
@@ -1024,9 +1025,23 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         if (mhi >= 1.0) d = DEF_PARTIAL;
         if (nlo == 1.0 && nhi == 1.0) return none_val();  // Pi(1, m) diverges
         if (nlo <= 1.0 && nhi >= 1.0) return partial_entire(); // n may be 1
+        IVal mc; clip_to_domain(m, -INFINITY, 1.0, mc);   // restrict to m < 1
         Acb cn, cm, out;
-        acb_set_arb(cn.raw(), n.a.raw()); acb_set_arb(cm.raw(), m.a.raw());
-        acb_elliptic_pi(out.raw(), cn.raw(), cm.raw(), PREC);
+        acb_set_arb(cn.raw(), n.a.raw()); acb_set_arb(cm.raw(), mc.a.raw());
+        if (nlo > 1.0) {
+            // FLINT's acb_elliptic_pi recurses without bound for real n > 1: its
+            // real_n_gt_1 reduction re-enters acb_elliptic_pi, and the reduced
+            // call is again inaccurate, so the recursion never terminates
+            // (stack overflow). DLMF 19.6.5 gives the principal value directly,
+            // Pi(n, m) = K(m) - Pi(m/n, m), with m/n < 1 so this terminates.
+            Acb k, mn, p;
+            acb_elliptic_k(k.raw(), cm.raw(), PREC);
+            acb_div(mn.raw(), cm.raw(), cn.raw(), PREC);
+            acb_elliptic_pi(p.raw(), mn.raw(), cm.raw(), PREC);
+            acb_sub(out.raw(), k.raw(), p.raw(), PREC);
+        } else {
+            acb_elliptic_pi(out.raw(), cn.raw(), cm.raw(), PREC);
+        }
         if (!acb_is_finite(out.raw())) return partial_entire();
         Arb re; acb_get_real(re.raw(), out.raw());
         if (!arb_valid(re.raw())) return partial_entire();

@@ -533,12 +533,18 @@ struct ParametricRenderer {
     Clock::time_point deadline;
     // 0 = uncertain, 1 = true, 2 = false
     std::vector<unsigned char> state;
+    bool has_m = false, has_n = false, has_t = true;
+    double m_lo = 0, m_hi = 0, n_lo = 0, n_hi = 0;
 
     ParametricRenderer(Relation &r, const RenderOptions &o) : rel(r), opt(o) {
         w = o.width; h = o.height; xmin = o.xmin; xmax = o.xmax; ymin = o.ymin; ymax = o.ymax;
         state.assign((size_t)w * (size_t)h, 2);
         int ms = o.timeout_ms > 0 ? o.timeout_ms : 2000;
         deadline = Clock::now() + std::chrono::milliseconds(ms);
+        has_m = r.has_m; has_n = r.has_n;
+        m_lo = r.m_min; m_hi = r.m_max; n_lo = r.n_min; n_hi = r.n_max;
+        has_t = expr_contains_var(*rel.fx, VarId::T) || expr_contains_var(*rel.fy, VarId::T) ||
+                (rel.predicate && expr_contains_var(*rel.predicate, VarId::T));
     }
     bool expired() { if (timed_out) return true; if (Clock::now() >= deadline) { timed_out = true; return true; } return false; }
 
@@ -557,9 +563,57 @@ struct ParametricRenderer {
         }
     }
 
-    void recurse(double a, double b, int depth) {
+    // ---- integer parameter subdivision (upstream block.rs) ----
+    static double subdiv_point_int(double a, double b) {
+        if (a == -INFINITY) {
+            if (b < 0.0) return std::max(2.0 * b, -std::numeric_limits<double>::max());
+            if (b == 0.0) return -1.0;
+            return 0.0;
+        }
+        if (b == INFINITY) {
+            if (a < 0.0) return 0.0;
+            if (a == 0.0) return 1.0;
+            return std::min(2.0 * a, std::numeric_limits<double>::max());
+        }
+        return std::round(0.5 * (a + b));
+    }
+    static bool int_subdivisible(double a, double b) {
+        double mid = subdiv_point_int(a, b);
+        return a != mid && b != mid;
+    }
+    static std::vector<std::pair<double, double>> subdivide0_int(double a, double b) {
+        std::vector<std::pair<double, double>> out;
+        auto push = [&](double l, double h) {
+            if (!(l <= h)) return;
+            if (h - l == 1.0) return;
+            if (!out.empty() && out.back().first == l && out.back().second == h) return;
+            out.push_back({l, h});
+        };
+        push(a, a); push(a, b); push(b, b);
+        return out;
+    }
+    static std::vector<std::pair<double, double>> subdivide1_int(double a, double b) {
+        double mid = subdiv_point_int(a, b);
+        std::vector<std::pair<double, double>> out;
+        auto push = [&](double l, double h) {
+            double wd = h - l;
+            if (wd == 1.0) return;
+            if (wd == 2.0 && int_subdivisible(l, h)) { double mm = 0.5 * (l + h); out.push_back({mm, mm}); return; }
+            out.push_back({l, h});
+        };
+        push(a, mid); push(mid, mid); push(mid, b);
+        return out;
+    }
+
+    struct Block { double ml, mh, nl, nh, tl, th; int depth; };
+    std::vector<Block> stack;
+
+    void process(const Block &b) {
         if (expired()) return;
-        Args args; args.has_t = true; args.t = make_interval(a, b);
+        Args args;
+        if (has_t) { args.has_t = true; args.t = make_interval(b.tl, b.th); }
+        if (has_m) { args.has_m = true; args.m = make_interval(b.ml, b.mh); }
+        if (has_n) { args.has_n = true; args.n = make_interval(b.nl, b.nh); }
         Tri pred = TRI_TRUE;
         if (rel.predicate) { ++eval_count; pred = eval_bool(*rel.predicate, args); if (pred == TRI_FALSE) return; }
         ++eval_count;
@@ -580,33 +634,55 @@ struct ParametricRenderer {
         i0 = std::max(0, std::min(h - 1, i0)); i1 = std::max(0, std::min(h - 1, i1));
         bool single_pixel = (j0 == j1 && i0 == i1);
         long long area = (long long)(j1 - j0 + 1) * (i1 - i0 + 1);
-        double width = b - a;
-        bool tiny = !(width > 1e-13 * (1.0 + std::fabs(a) + std::fabs(b)));
-        // Allow a tiny over-coverage at pixel boundaries (at most 2 pixels) to avoid
-        // pathological recursion when the curve is tangent to a pixel boundary.
-        if (single_pixel || (area <= 4 && pred == TRI_TRUE) || (area <= 4 && (depth >= 20 || tiny))) {
-            if (pred == TRI_TRUE) mark_pixels(cx0, cx1, cy0, cy1, 1);
-            else mark_pixels(cx0, cx1, cy0, cy1, 0);
+        double width = b.th - b.tl;
+        bool tiny = !(width > 1e-13 * (1.0 + std::fabs(b.tl) + std::fabs(b.th)));
+        bool fixed_params = (!has_m || b.ml == b.mh) && (!has_n || b.nl == b.nh);
+        if (single_pixel) { mark_pixels(cx0, cx1, cy0, cy1, pred == TRI_TRUE ? 1 : 0); return; }
+        if (fixed_params) {
+            if ((area <= 4 && pred == TRI_TRUE) || (area <= 4 && (b.depth >= 20 || tiny))) {
+                mark_pixels(cx0, cx1, cy0, cy1, pred == TRI_TRUE ? 1 : 0); return;
+            }
+            if (b.depth >= 60 || tiny) { if (area <= 4096) mark_pixels(cx0, cx1, cy0, cy1, 0); return; }
+        }
+        // Subdivide the integer parameters first, then the real parameter t.
+        if (has_m && b.ml != b.mh) {
+            for (auto &s : subdivide1_int(b.ml, b.mh)) stack.push_back({s.first, s.second, b.nl, b.nh, b.tl, b.th, b.depth + 1});
             return;
         }
-        if (depth >= 60 || tiny) {
+        if (has_n && b.nl != b.nh) {
+            for (auto &s : subdivide1_int(b.nl, b.nh)) stack.push_back({b.ml, b.mh, s.first, s.second, b.tl, b.th, b.depth + 1});
+            return;
+        }
+        if (!has_t) {
             if (area <= 4096) mark_pixels(cx0, cx1, cy0, cy1, 0);
             return;
         }
-        double m = 0.5 * (a + b);
-        if (!(m > a && m < b)) { mark_pixels(cx0, cx1, cy0, cy1, 0); return; }
-        recurse(a, m, depth + 1);
-        recurse(m, b, depth + 1);
+        if (b.depth >= 60 || tiny) { if (area <= 4096) mark_pixels(cx0, cx1, cy0, cy1, 0); return; }
+        double mid = 0.5 * (b.tl + b.th);
+        if (!(mid > b.tl && mid < b.th)) { mark_pixels(cx0, cx1, cy0, cy1, 0); return; }
+        stack.push_back({b.ml, b.mh, b.nl, b.nh, mid, b.th, b.depth + 1});
+        stack.push_back({b.ml, b.mh, b.nl, b.nh, b.tl, mid, b.depth + 1});
     }
 
     void run(RenderResult &res, double t_min, double t_max, int chunks) {
         if (!(std::isfinite(t_min) && std::isfinite(t_max) && t_max > t_min)) { t_min = 0.0; t_max = 6.283185307179586; }
         if (chunks < 1) chunks = 1;
+        std::vector<std::pair<double, double>> ms, ns;
+        if (has_m) ms = subdivide0_int(m_lo, m_hi); else ms.push_back({0.0, 0.0});
+        if (has_n) ns = subdivide0_int(n_lo, n_hi); else ns.push_back({0.0, 0.0});
         for (int k = 0; k < chunks; ++k) {
             if (expired()) break;
-            double a = t_min + (t_max - t_min) * k / chunks;
-            double b = t_min + (t_max - t_min) * (k + 1) / chunks;
-            recurse(a, b, 0);
+            double a = has_t ? t_min + (t_max - t_min) * k / chunks : 0.0;
+            double b = has_t ? t_min + (t_max - t_min) * (k + 1) / chunks : 0.0;
+            for (auto &mm : ms) for (auto &nn : ns) {
+                stack.clear();
+                stack.push_back({mm.first, mm.second, nn.first, nn.second, a, b, 0});
+                while (!stack.empty()) {
+                    if (expired()) { stack.clear(); break; }
+                    Block cur = stack.back(); stack.pop_back();
+                    process(cur);
+                }
+            }
         }
         int nt = 0, nf = 0, nu = 0;
         for (unsigned char s : state) { if (s == 1) ++nt; else if (s == 2) ++nf; else ++nu; }
@@ -910,10 +986,10 @@ bool render_upstream_png(Relation &rel, const RenderOptions &opts, RenderResult 
     const long long raw_h = (long long)ssaa * (out_h + 2 * r) + (kh - 1);
     const long long px0 = (long long)ssaa * (opts.pad_left + r) + kw / 2;
     const long long px1 = (long long)ssaa * (opts.pad_right + r) + kw / 2;
-    /* The raw image row 0 is ymax (PNG orientation), so `padding.bottom`
-       extends the top of the output and `padding.top` the bottom. */
-    const long long py0 = (long long)ssaa * (opts.pad_bottom + r) + kh / 2;
-    const long long py1 = (long long)ssaa * (opts.pad_top + r) + kh / 2;
+    /* The raw image row 0 is ymax (PNG orientation), so `pad_top` extends
+       the top of the output and `pad_bottom` the bottom. */
+    const long long py0 = (long long)ssaa * (opts.pad_top + r) + kh / 2;
+    const long long py1 = (long long)ssaa * (opts.pad_bottom + r) + kh / 2;
     if (out_w < 1 || out_h < 1 || raw_w < 1 || raw_h < 1) return false;
     if (raw_w > 65536 || raw_h > 65536) return false;
     if (raw_w * raw_h > 64LL * 1024 * 1024) return false;

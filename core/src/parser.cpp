@@ -1426,6 +1426,75 @@ bool parse_expression_only(const std::string &source, ExprPtr &out, ParseError &
     return !p.failed && out != nullptr;
 }
 
+// Integer domain of a free integer parameter (m or n), derived from the
+// comparison conjuncts of the relation (`m > 3`, `|n| <= 4`, `n = 2`, ...).
+// Endpoints are integers or ±infinity, mirroring upstream integer_param_range.
+static void infer_integer_param_bounds(const ExprPtr &e, VarId var, double &out_min, double &out_max) {
+    double lo = -INFINITY, hi = INFINITY;
+    std::vector<ExprPtr> cs;
+    flatten_and(e, cs);
+    auto const_val = [](const ExprPtr &x, double &val) -> bool {
+        if (!x || has_any(x, {VarId::T, VarId::M, VarId::N, VarId::X, VarId::Y, VarId::R, VarId::Theta})) return false;
+        Args args;
+        IVal v = eval_real(*x, args);
+        if (v.def != DEF_FULL) return false;
+        double l, h;
+        bounds_d(v.a.raw(), l, h);
+        if (!(std::isfinite(l) && std::isfinite(h)) || l != h) return false;
+        val = l;
+        return true;
+    };
+    auto apply = [&](Op o, double val) {
+        switch (o) {
+        case Op::Lt: hi = std::min(hi, std::ceil(val) - 1.0); break;
+        case Op::Le: hi = std::min(hi, std::floor(val)); break;
+        case Op::Gt: lo = std::max(lo, std::floor(val) + 1.0); break;
+        case Op::Ge: lo = std::max(lo, std::ceil(val)); break;
+        case Op::Eq: lo = std::max(lo, std::ceil(val)); hi = std::min(hi, std::floor(val)); break;
+        default: break;
+        }
+    };
+    auto invert = [](Op o) {
+        switch (o) {
+        case Op::Lt: return Op::Gt;
+        case Op::Le: return Op::Ge;
+        case Op::Gt: return Op::Lt;
+        case Op::Ge: return Op::Le;
+        default: return Op::Eq;
+        }
+    };
+    for (auto &c : cs) {
+        if (!c || !is_comparison(c)) continue;
+        ExprPtr a = c->args[0], b = c->args[1];
+        double val;
+        if (is_var(a, var) && const_val(b, val)) { apply(c->op, val); continue; }
+        if (is_var(b, var) && const_val(a, val)) { apply(invert(c->op), val); continue; }
+        // |var| <= k  ==>  -k <= var <= k
+        auto apply_abs = [&](Op o, double k) {
+            if (k < 0.0) return;
+            if (o == Op::Le) { double f = std::floor(k); lo = std::max(lo, -f); hi = std::min(hi, f); }
+            else if (o == Op::Lt) { double f = std::ceil(k) - 1.0; if (f < 0.0) f = -1.0; lo = std::max(lo, -f); hi = std::min(hi, f); }
+            else if (o == Op::Eq) { double f = std::floor(k); lo = std::max(lo, -f); hi = std::min(hi, f); }
+        };
+        if (a && a->op == Op::Abs && a->args.size() == 1 && is_var(a->args[0], var) && const_val(b, val)) { apply_abs(c->op, val); continue; }
+        if (b && b->op == Op::Abs && b->args.size() == 1 && is_var(b->args[0], var) && const_val(a, val)) { apply_abs(invert(c->op), val); continue; }
+    }
+    if (lo > hi) { lo = hi = 0.0; }
+    out_min = lo;
+    out_max = hi;
+}
+
+// Detects free integer parameters of a parametric relation and their domains.
+static void classify_free_integer_params(Relation &out) {
+    out.has_m = expr_contains_var(*out.fx, VarId::M) || expr_contains_var(*out.fy, VarId::M) ||
+                (out.predicate && expr_contains_var(*out.predicate, VarId::M));
+    out.has_n = expr_contains_var(*out.fx, VarId::N) || expr_contains_var(*out.fy, VarId::N) ||
+                (out.predicate && expr_contains_var(*out.predicate, VarId::N));
+    out.m_min = out.m_max = out.n_min = out.n_max = 0.0;
+    if (out.has_m) infer_integer_param_bounds(out.ast, VarId::M, out.m_min, out.m_max);
+    if (out.has_n) infer_integer_param_bounds(out.ast, VarId::N, out.n_min, out.n_max);
+}
+
 bool parse_relation(const std::string &source, Relation &out, ParseError &err) {
     out = Relation();
     out.source = source;
@@ -1468,12 +1537,7 @@ bool parse_relation(const std::string &source, Relation &out, ParseError &err) {
         out.type = RelationType::Parametric;
         out.fx = fx; out.fy = fy; out.predicate = pred; out.ast = e;
         infer_t_range(out, -10, 10, -10, 10);
-        if (expr_contains_var(*out.fx, VarId::M) || expr_contains_var(*out.fx, VarId::N) ||
-            expr_contains_var(*out.fy, VarId::M) || expr_contains_var(*out.fy, VarId::N) ||
-            (pred && (expr_contains_var(*pred, VarId::M) || expr_contains_var(*pred, VarId::N)))) {
-            err = {e->start, e->end, "free integer parameters m, n are not supported by the C++ core yet"};
-            return false;
-        }
+        classify_free_integer_params(out);
         intern_relation(out);
         return true;
     }
@@ -1486,12 +1550,7 @@ bool parse_relation(const std::string &source, Relation &out, ParseError &err) {
         out.fy = mk(Op::Mul, {fr, s}, 0, 0);
         out.predicate = pred; out.ast = e;
         infer_t_range(out, -10, 10, -10, 10);
-        if (expr_contains_var(*out.fx, VarId::M) || expr_contains_var(*out.fx, VarId::N) ||
-            expr_contains_var(*out.fy, VarId::M) || expr_contains_var(*out.fy, VarId::N) ||
-            (pred && (expr_contains_var(*pred, VarId::M) || expr_contains_var(*pred, VarId::N)))) {
-            err = {e->start, e->end, "free integer parameters m, n are not supported by the C++ core yet"};
-            return false;
-        }
+        classify_free_integer_params(out);
         intern_relation(out);
         return true;
     }

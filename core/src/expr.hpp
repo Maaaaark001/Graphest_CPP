@@ -73,6 +73,10 @@ struct Relation {
     double t_max = 6.28318530717958647692;
     bool periodic = false;
     bool is_polar_parametric = false;
+    // Free integer parameters (m, n) of a parametric relation: whether they
+    // occur and the integer domain they range over (endpoints may be ±inf).
+    bool has_m = false, has_n = false;
+    double m_min = 0.0, m_max = 0.0, n_min = 0.0, n_max = 0.0;
 };
 
 struct Args {
