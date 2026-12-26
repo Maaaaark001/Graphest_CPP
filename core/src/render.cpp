@@ -1,5 +1,6 @@
 #include "render.hpp"
 #include "arb_util.hpp"
+#include "image.hpp"
 #include <zlib.h>
 #include <algorithm>
 #include <chrono>
@@ -839,6 +840,220 @@ bool render_relation(Relation &rel, const RenderOptions &opts, RenderResult &out
         }
         out.rgba.swap(lo); out.width = w; out.height = h; out.pixels = w * h;
     }
+    auto end = Clock::now();
+    out.time_ms = std::chrono::duration<double, std::milli>(end - start).count();
+    return true;
+}
+
+/* Upstream `graph` pipeline (rust/src/bin/graph.rs). The ternary image is
+   rendered at the supersampled graph size with a padding margin that is later
+   consumed by the dilation and by the resampling filter, then dilated, mapped
+   to RGB (or LumaA16) and resampled with the Triangle filter. */
+static int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+/* Parses "#rrggbb", "rrggbb" or "#rgb" into three bytes. */
+static bool parse_hex_color(const std::string &s, unsigned char out[3]) {
+    std::string v = s;
+    if (!v.empty() && v[0] == '#') v.erase(0, 1);
+    if (v.size() == 3) {
+        std::string e;
+        for (char c : v) { e.push_back(c); e.push_back(c); }
+        v = e;
+    }
+    if (v.size() != 6) return false;
+    for (int i = 0; i < 3; ++i) {
+        const int hi = hex_digit(v[i * 2]), lo = hex_digit(v[i * 2 + 1]);
+        if (hi < 0 || lo < 0) return false;
+        out[i] = (unsigned char)(hi * 16 + lo);
+    }
+    return true;
+}
+
+bool render_upstream_png(Relation &rel, const RenderOptions &opts, RenderResult &out,
+                         std::vector<unsigned char> &png) {
+    if (!(opts.xmin < opts.xmax) || !(opts.ymin < opts.ymax) ||
+        !std::isfinite(opts.xmin) || !std::isfinite(opts.xmax) ||
+        !std::isfinite(opts.ymin) || !std::isfinite(opts.ymax)) return false;
+    if (opts.width <= 0 || opts.height <= 0) return false;
+    /* Colour selection: the default output is the upstream ternary palette;
+       `custom_colors` maps the states onto background/foreground and
+       `transparent_bg` produces the RGBA alpha mask used by the web canvas. */
+    unsigned char bg_rgb[3] = {255, 255, 255};
+    unsigned char fg_rgb[3] = {0, 0, 0};
+    const bool transparent = opts.transparent_bg;
+    const bool custom = !transparent && opts.custom_colors;
+    if (custom && !parse_hex_color(opts.background, bg_rgb)) return false;
+    if ((custom || transparent) && !parse_hex_color(opts.foreground, fg_rgb)) return false;
+    auto start = Clock::now();
+
+    const int ssaa = opts.ssaa > 0 ? opts.ssaa : 1;
+    const double pen = opts.pen_size > 0.0 ? opts.pen_size : 1.0;
+    BoolImage user;
+    std::string err;
+    if (!parse_binary_matrix(opts.dilate, user, err)) return false;
+    if (user.w != user.h || user.w % 2 == 0) return false;
+    /* Upstream computes `ssaa / 2` with integer division (u32), so with
+       ssaa = 1 and pen_size = 1 the radius is 0 and the kernel is 1x1. */
+    const double radius = (double)(ssaa / 2) + ssaa * (pen - 1.0) / 2.0;
+    const BoolImage kernel = minkowski_sum(disk_matrix(radius), user);
+    const int r = ssaa > 1 ? 1 : 0;
+    const long long kw = (long long)kernel.w, kh = (long long)kernel.h;
+
+    const long long out_w = (long long)opts.width + opts.pad_left + opts.pad_right;
+    const long long out_h = (long long)opts.height + opts.pad_bottom + opts.pad_top;
+    const long long raw_w = (long long)ssaa * (out_w + 2 * r) + (kw - 1);
+    const long long raw_h = (long long)ssaa * (out_h + 2 * r) + (kh - 1);
+    const long long px0 = (long long)ssaa * (opts.pad_left + r) + kw / 2;
+    const long long px1 = (long long)ssaa * (opts.pad_right + r) + kw / 2;
+    /* The raw image row 0 is ymax (PNG orientation), so `padding.bottom`
+       extends the top of the output and `padding.top` the bottom. */
+    const long long py0 = (long long)ssaa * (opts.pad_bottom + r) + kh / 2;
+    const long long py1 = (long long)ssaa * (opts.pad_top + r) + kh / 2;
+    if (out_w < 1 || out_h < 1 || raw_w < 1 || raw_h < 1) return false;
+    if (raw_w > 65536 || raw_h > 65536) return false;
+    if (raw_w * raw_h > 64LL * 1024 * 1024) return false;
+    if (opts.mem_limit_mb > 0 && raw_w * raw_h > (long long)opts.mem_limit_mb * 1024LL * 1024LL) return false;
+
+    /* The bounds cover exactly ssaa * size raw pixels; the margins around them
+       are the parts that dilation and resampling need and that get cropped. */
+    const double dx = (opts.xmax - opts.xmin) / (double)(ssaa * opts.width);
+    const double dy = (opts.ymax - opts.ymin) / (double)(ssaa * opts.height);
+    RenderOptions sub = opts;
+    sub.width = (int)raw_w; sub.height = (int)raw_h; sub.ssaa = 1;
+    sub.xmin = opts.xmin - (double)px0 * dx;
+    sub.xmax = opts.xmax + (double)px1 * dx;
+    sub.ymin = opts.ymin - (double)py1 * dy;
+    sub.ymax = opts.ymax + (double)py0 * dy;
+    RenderResult raw;
+    if (!render_relation(rel, sub, raw)) return false;
+    const size_t np = (size_t)raw_w * (size_t)raw_h;
+    if (raw.rgba.size() != np * 4) return false;
+
+    TernaryImage im((std::uint32_t)raw_w, (std::uint32_t)raw_h);
+    int n_true = 0, n_uncert = 0;
+    for (size_t p = 0; p < np; ++p) {
+        const unsigned char a = raw.rgba[p * 4 + 3];
+        im.px[p] = a == 255 ? Ternary::True : (a == 0 ? Ternary::False : Ternary::Uncertain);
+    }
+
+    const bool identity = kw == 1 && kh == 1;
+    /* A pure disk (the default `--dilate`) with a large radius is computed with
+       an exact Euclidean distance transform; small kernels use the naive loop. */
+    const bool pure_disk = user.w == 1 && user.h == 1 && user.at(0, 0) != 0 && kw > 10;
+    PixelIndex tl{0, 0};
+    if (pure_disk) {
+        dilate_and_crop_disk(im, radius);
+    } else if (!identity) {
+        tl = dilate_and_crop(im, kernel);
+    }
+    const int crop_w = (int)(raw_w - (kw - 1));
+    const int crop_h = (int)(raw_h - (kh - 1));
+    if (crop_w < 1 || crop_h < 1) return false;
+
+    std::vector<unsigned char> rgb;
+    std::vector<unsigned short> luma;
+    std::vector<unsigned char> alpha8;
+    const size_t cn = (size_t)crop_w * (size_t)crop_h;
+    if (opts.gray_alpha) luma.assign(cn * 2, 0); else rgb.assign(cn * 3, 0);
+    if (transparent) alpha8.assign(cn, 0);
+    for (int i = 0; i < crop_h; ++i) {
+        for (int j = 0; j < crop_w; ++j) {
+            const Ternary t = im.at((std::uint32_t)(tl.x + j), (std::uint32_t)(tl.y + i));
+            if (t == Ternary::True) ++n_true; else if (t == Ternary::Uncertain) ++n_uncert;
+            const size_t p = (size_t)i * (size_t)crop_w + (size_t)j;
+            if (opts.gray_alpha) {
+                luma[p * 2 + 0] = 0;
+                luma[p * 2 + 1] = (unsigned short)(t == Ternary::True ? 65535
+                                                  : t == Ternary::Uncertain ? 32768 : 0);
+            } else if (transparent) {
+                alpha8[p] = (unsigned char)(t == Ternary::True ? 255 : t == Ternary::Uncertain ? 128 : 0);
+                rgb[p * 3 + 0] = fg_rgb[0];
+                rgb[p * 3 + 1] = fg_rgb[1];
+                rgb[p * 3 + 2] = fg_rgb[2];
+            } else if (custom) {
+                const bool mid = t == Ternary::Uncertain;
+                const unsigned char *c = t == Ternary::True ? fg_rgb : t == Ternary::False ? bg_rgb : nullptr;
+                for (int k = 0; k < 3; ++k)
+                    rgb[p * 3 + k] = mid ? (unsigned char)(((int)fg_rgb[k] + (int)bg_rgb[k]) / 2) : c[k];
+            } else {
+                rgb[p * 3 + 0] = (unsigned char)(t == Ternary::True ? 0 : t == Ternary::Uncertain ? 64 : 255);
+                rgb[p * 3 + 1] = (unsigned char)(t == Ternary::True ? 0 : t == Ternary::Uncertain ? 128 : 255);
+                rgb[p * 3 + 2] = (unsigned char)(t == Ternary::True ? 0 : t == Ternary::Uncertain ? 192 : 255);
+            }
+        }
+    }
+
+    if (crop_w != (int)out_w || crop_h != (int)out_h) {
+        const int tw = (int)out_w + 2 * r, th = (int)out_h + 2 * r;
+        if (opts.gray_alpha) {
+            auto big = resize_triangle_luma_a16(luma, (std::uint32_t)crop_w, (std::uint32_t)crop_h,
+                                                (std::uint32_t)tw, (std::uint32_t)th);
+            luma = crop_luma_a16(big, (std::uint32_t)tw, (std::uint32_t)th, (std::uint32_t)r,
+                                 (std::uint32_t)r, (std::uint32_t)out_w, (std::uint32_t)out_h);
+        } else if (transparent) {
+            /* The RGB plane is the constant foreground colour, so only the alpha
+               plane needs resampling; it is packed into an RGB buffer to reuse
+               the Triangle resampler. */
+            std::vector<unsigned char> packed(cn * 3, 0);
+            for (size_t q = 0; q < cn; ++q) packed[q * 3 + 0] = packed[q * 3 + 1] = packed[q * 3 + 2] = alpha8[q];
+            auto big = resize_triangle_rgb8(packed, (std::uint32_t)crop_w, (std::uint32_t)crop_h,
+                                            (std::uint32_t)tw, (std::uint32_t)th);
+            auto small = crop_rgb8(big, (std::uint32_t)tw, (std::uint32_t)th, (std::uint32_t)r,
+                                   (std::uint32_t)r, (std::uint32_t)out_w, (std::uint32_t)out_h);
+            alpha8.resize((size_t)out_w * (size_t)out_h);
+            for (size_t q = 0; q < alpha8.size(); ++q) alpha8[q] = small[q * 3];
+        } else {
+            auto big = resize_triangle_rgb8(rgb, (std::uint32_t)crop_w, (std::uint32_t)crop_h,
+                                            (std::uint32_t)tw, (std::uint32_t)th);
+            rgb = crop_rgb8(big, (std::uint32_t)tw, (std::uint32_t)th, (std::uint32_t)r,
+                            (std::uint32_t)r, (std::uint32_t)out_w, (std::uint32_t)out_h);
+        }
+    }
+
+    if (opts.gray_alpha) {
+        if (!encode_png_luma_a16(luma, (std::uint32_t)out_w, (std::uint32_t)out_h, png)) return false;
+    } else if (transparent) {
+        std::vector<unsigned char> rgba((size_t)out_w * (size_t)out_h * 4, 255);
+        for (size_t q = 0; q < alpha8.size(); ++q) {
+            rgba[q * 4 + 0] = rgb[q * 3 + 0];
+            rgba[q * 4 + 1] = rgb[q * 3 + 1];
+            rgba[q * 4 + 2] = rgb[q * 3 + 2];
+            rgba[q * 4 + 3] = alpha8[q];
+        }
+        if (!encode_png_rgba(rgba, (int)out_w, (int)out_h, png)) return false;
+    } else {
+        if (!encode_png_rgb8(rgb, (std::uint32_t)out_w, (std::uint32_t)out_h, png)) return false;
+    }
+
+    out.rgba.assign((size_t)out_w * (size_t)out_h * 4, 255);
+    for (size_t p = 0; p < (size_t)out_w * (size_t)out_h; ++p) {
+        if (opts.gray_alpha) {
+            const unsigned short v = luma[p * 2 + 1];
+            out.rgba[p * 4 + 0] = out.rgba[p * 4 + 1] = out.rgba[p * 4 + 2] = (unsigned char)(v / 257);
+            out.rgba[p * 4 + 3] = (unsigned char)(luma[p * 2] / 257);
+        } else {
+            out.rgba[p * 4 + 0] = rgb[p * 3 + 0];
+            out.rgba[p * 4 + 1] = rgb[p * 3 + 1];
+            out.rgba[p * 4 + 2] = rgb[p * 3 + 2];
+        }
+    }
+    out.width = (int)out_w; out.height = (int)out_h;
+    out.pixels = (int)(out_w * out_h);
+    out.eval_count = raw.eval_count;
+    out.pixels = crop_w * crop_h;
+    out.pixels_true = n_true;
+    out.pixels_uncertain = n_uncert;
+    out.pixels_complete = crop_w * crop_h - n_uncert;
+    out.complete = !raw.timed_out;
+    out.timed_out = raw.timed_out;
+    out.type = raw.type;
+    out.t_min = raw.t_min; out.t_max = raw.t_max;
+    out.threads_used = raw.threads_used;
     auto end = Clock::now();
     out.time_ms = std::chrono::duration<double, std::milli>(end - start).count();
     return true;

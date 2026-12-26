@@ -120,6 +120,18 @@ def _load_library() -> ctypes.CDLL:
             ctypes.POINTER(ctypes.c_size_t),
         ]
         lib.gp_render_png_ex.restype = GPResult
+        lib.gp_render_png_v2.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_char_p, ctypes.c_char_p,
+            ctypes.c_double, ctypes.c_char_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int,
+            ctypes.POINTER(ctypes.POINTER(ctypes.c_ubyte)),
+            ctypes.POINTER(ctypes.c_size_t),
+        ]
+        lib.gp_render_png_v2.restype = GPResult
         lib.gp_free.argtypes = [ctypes.c_void_p]
         lib.gp_free.restype = None
         lib.gp_free_png.argtypes = [ctypes.c_void_p]
@@ -214,8 +226,26 @@ def render_png(
     ssaa: int = 1,
     timeout_ms: int = 2000,
     threads: int = 1,
+    *,
+    pen_size: float = 1.0,
+    dilate: str = "1",
+    pad_bottom: int = 0,
+    pad_left: int = 0,
+    pad_right: int = 0,
+    pad_top: int = 0,
+    gray_alpha: bool = False,
+    mem_limit_mb: int = 1024,
+    background: Optional[str] = "transparent",
+    foreground: Optional[str] = None,
 ) -> Tuple[bytes, Dict[str, Any]]:
-    """Render a relation to transparent RGBA PNG bytes plus native statistics."""
+    """Render a relation with the upstream graph pipeline.
+
+    width/height are the inner plot size; the output is that plus the four
+    paddings. background="transparent" (the web canvas default) yields an RGBA
+    alpha mask, background="#rrggbb" a custom ternary palette, background=None
+    the upstream black/blue/white palette, and gray_alpha=True the upstream
+    16-bit LumaA image.
+    """
     data = _as_bytes(relation, "relation")
     if not isinstance(bounds, (list, tuple)) or len(bounds) != 4:
         raise CoreBridgeError("bounds must be [xmin, xmax, ymin, ymax]")
@@ -224,16 +254,35 @@ def render_png(
         raise CoreBridgeError("invalid bounds: require xmin < xmax and ymin < ymax")
     width = _integer(width, "width", 1, 4096)
     height = _integer(height, "height", 1, 4096)
-    ssaa = _integer(ssaa, "ssaa", 1, 4)
+    ssaa = _integer(ssaa, "ssaa", 1, 64)
     threads = _integer(threads, "threads", 1, 32)
     timeout_ms = _integer(timeout_ms, "timeout_ms", 1, 60000)
+    if isinstance(pen_size, bool) or not isinstance(pen_size, (int, float)):
+        raise CoreBridgeError("pen_size must be a number")
+    if not (0.0 < float(pen_size) <= 1024.0):
+        raise CoreBridgeError("pen_size must be in (0, 1024]")
+    if not isinstance(dilate, str):
+        raise CoreBridgeError("dilate must be a string")
+    for name, value in (("pad_bottom", pad_bottom), ("pad_left", pad_left),
+                        ("pad_right", pad_right), ("pad_top", pad_top)):
+        _integer(value, name, 0, 4096)
+    mem_limit_mb = _integer(mem_limit_mb, "mem_limit_mb", 0, 65536)
+    for name, value in (("background", background), ("foreground", foreground)):
+        if value is not None and not isinstance(value, str):
+            raise CoreBridgeError(name + " must be a string or null")
     lib = _load_library()
     png_ptr = ctypes.POINTER(ctypes.c_ubyte)()
     png_len = ctypes.c_size_t(0)
+    bg_b = background.encode("utf-8") if background is not None else None
+    fg_b = foreground.encode("utf-8") if foreground is not None else None
+    dilate_b = dilate.encode("utf-8")
     with _CORE_SEMAPHORE:
-        result = lib.gp_render_png_ex(
+        result = lib.gp_render_png_v2(
             data, xmin, xmax, ymin, ymax, width, height, ssaa, threads, timeout_ms,
-            None, None, ctypes.byref(png_ptr), ctypes.byref(png_len),
+            bg_b, fg_b, float(pen_size), dilate_b,
+            pad_bottom, pad_left, pad_right, pad_top,
+            1 if gray_alpha else 0, mem_limit_mb,
+            ctypes.byref(png_ptr), ctypes.byref(png_len),
         )
         try:
             if not result.ok:

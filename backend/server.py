@@ -301,10 +301,38 @@ class GraphestHandler(BaseHTTPRequestHandler):
         width = body.get("width", 512)
         height = body.get("height", 512)
         ssaa = body.get("ssaa", 1)
+        if not isinstance(ssaa, int) or isinstance(ssaa, bool) or not (1 <= ssaa <= 4):
+            self._send_api_error(400, "ssaa must be an integer between 1 and 4")
+            return
         timeout_ms = body.get("timeout_ms", 2000)
         threads = body.get("threads", 1)
+        # Upstream graph-pipeline options (all optional; defaults reproduce the
+        # plain ternary render used by the canvas).
+        pen_size = body.get("pen_size", 1.0)
+        dilate = body.get("dilate", "1")
+        pad_bottom = body.get("pad_bottom", 0)
+        pad_left = body.get("pad_left", 0)
+        pad_right = body.get("pad_right", 0)
+        pad_top = body.get("pad_top", 0)
+        gray_alpha = body.get("gray_alpha", False)
+        mem_limit_mb = body.get("mem_limit_mb", 1024)
+        background = body.get("background", "transparent")
+        foreground = body.get("foreground", None)
+        if background is not None and not isinstance(background, str):
+            self._send_api_error(400, "background must be a string or null")
+            return
+        if foreground is not None and not isinstance(foreground, str):
+            self._send_api_error(400, "foreground must be a string or null")
+            return
         try:
-            png, stats = core_bridge.render_png(relation, bounds, width, height, ssaa, timeout_ms, threads)
+            png, stats = core_bridge.render_png(
+                relation, bounds, width, height, ssaa, timeout_ms, threads,
+                pen_size=pen_size, dilate=dilate,
+                pad_bottom=pad_bottom, pad_left=pad_left,
+                pad_right=pad_right, pad_top=pad_top,
+                gray_alpha=bool(gray_alpha), mem_limit_mb=mem_limit_mb,
+                background=background, foreground=foreground,
+            )
         except core_bridge.CoreParseError as exc:
             self._send_api_error(400, exc.message, start=exc.start, end=exc.end)
             return
@@ -322,6 +350,9 @@ class GraphestHandler(BaseHTTPRequestHandler):
             "X-Graphest-Pixels-True": str(stats.get("pixels_true", 0)),
             "X-Graphest-Pixels-Uncertain": str(stats.get("pixels_uncertain", 0)),
             "X-Graphest-Threads": str(stats.get("threads", 1)),
+            "X-Graphest-Encoder": str(stats.get("encoder", "")),
+            "X-Graphest-Width": str(stats.get("width", width)),
+            "X-Graphest-Height": str(stats.get("height", height)),
         }
         self._send_bytes(200, png, "image/png", extra)
 

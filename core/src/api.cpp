@@ -97,7 +97,12 @@ GP_API gp_result gp_render_png_ex(const char *utf8_relation,
     if (!parse_relation(utf8_relation, rel, err)) return make_error(err.start, err.end, err.message);
     RenderOptions o; o.xmin = xmin; o.xmax = xmax; o.ymin = ymin; o.ymax = ymax;
     o.width = width; o.height = height; o.ssaa = ssaa; o.threads = threads; o.timeout_ms = timeout_ms;
-    if (background) o.background = background;
+    /* "transparent" selects the RGBA alpha mask used by the web canvas; any
+       other colour string selects a custom ternary palette. */
+    if (background) {
+        if (std::strcmp(background, "transparent") == 0) o.transparent_bg = true;
+        else { o.background = background; o.custom_colors = true; }
+    }
     if (foreground) o.foreground = foreground;
     RenderResult res;
     if (!render_relation(rel, o, res)) return make_error(0, 0, "rendering failed");
@@ -110,6 +115,63 @@ GP_API gp_result gp_render_png_ex(const char *utf8_relation,
     if (png_len) *png_len = png.size();
     std::ostringstream js;
     js << "{\"ok\":true,\"type\":\"" << relation_type_name(rel.type) << "\",\"encoder\":\"rgba-alpha\","
+       << "\"eval_count\":" << res.eval_count << ",\"pixels\":" << res.pixels
+       << ",\"pixels_complete\":" << res.pixels_complete << ",\"pixels_true\":" << res.pixels_true
+       << ",\"pixels_uncertain\":" << res.pixels_uncertain << ",\"complete\":" << (res.complete ? "true" : "false")
+       << ",\"timed_out\":" << (res.timed_out ? "true" : "false")
+       << ",\"time_ms\":" << fmt_double(res.time_ms) << ",\"width\":" << res.width << ",\"height\":" << res.height
+       << ",\"threads\":" << res.threads_used
+       << ",\"t_min\":" << fmt_double(res.t_min) << ",\"t_max\":" << fmt_double(res.t_max) << "}";
+    gp_result r{}; r.ok = 1; r.payload = dup_cstr(js.str()); return r;
+}
+
+
+GP_API gp_result gp_render_png_v2(const char *utf8_relation,
+                               double xmin, double xmax, double ymin, double ymax,
+                               int width, int height, int ssaa, int threads, int timeout_ms,
+                               const char *background, const char *foreground,
+                               double pen_size, const char *dilate,
+                               int pad_bottom, int pad_left, int pad_right, int pad_top,
+                               int gray_alpha, int mem_limit_mb,
+                               unsigned char **png_data, size_t *png_len) {
+    if (png_data) *png_data = nullptr;
+    if (png_len) *png_len = 0;
+    if (!utf8_relation) return make_error(0, 0, "missing relation");
+    if (!(xmin < xmax) || !(ymin < ymax) || !std::isfinite(xmin) || !std::isfinite(xmax) || !std::isfinite(ymin) || !std::isfinite(ymax))
+        return make_error(0, 0, "invalid bounds: require xmin < xmax and ymin < ymax (finite)");
+    if (width < 1 || height < 1 || width > 4096 || height > 4096) return make_error(0, 0, "size must be between 1 and 4096");
+    if (ssaa < 1 || ssaa > 64) return make_error(0, 0, "ssaa must be between 1 and 64");
+    if (pen_size <= 0.0 || pen_size > 1024.0) return make_error(0, 0, "pen size must be in (0, 1024]");
+    if (pad_bottom < 0 || pad_left < 0 || pad_right < 0 || pad_top < 0)
+        return make_error(0, 0, "paddings must be non-negative");
+    if (timeout_ms <= 0) timeout_ms = 2000;
+    if (timeout_ms > 60000) timeout_ms = 60000;
+    Relation rel; ParseError err;
+    if (!parse_relation(utf8_relation, rel, err)) return make_error(err.start, err.end, err.message);
+    RenderOptions o;
+    o.xmin = xmin; o.xmax = xmax; o.ymin = ymin; o.ymax = ymax;
+    o.width = width; o.height = height; o.ssaa = ssaa; o.threads = threads; o.timeout_ms = timeout_ms;
+    if (background) {
+        if (std::strcmp(background, "transparent") == 0) o.transparent_bg = true;
+        else { o.background = background; o.custom_colors = true; }
+    }
+    if (foreground) { o.foreground = foreground; o.custom_colors = true; }
+    o.pen_size = pen_size;
+    if (dilate && *dilate) o.dilate = dilate;
+    o.pad_bottom = pad_bottom; o.pad_left = pad_left; o.pad_right = pad_right; o.pad_top = pad_top;
+    o.gray_alpha = gray_alpha != 0;
+    if (mem_limit_mb > 0) o.mem_limit_mb = mem_limit_mb;
+    RenderResult res;
+    std::vector<unsigned char> png;
+    if (!render_upstream_png(rel, o, res, png)) return make_error(0, 0, "rendering failed");
+    unsigned char *buf = (unsigned char *)std::malloc(png.size());
+    if (!buf) return make_error(0, 0, "out of memory");
+    std::memcpy(buf, png.data(), png.size());
+    if (png_data) *png_data = buf;
+    if (png_len) *png_len = png.size();
+    std::ostringstream js;
+    js << "{\"ok\":true,\"type\":\"" << relation_type_name(rel.type) << "\",\"encoder\":\""
+       << (o.gray_alpha ? "luma-a16" : (o.transparent_bg ? "rgba-alpha" : "rgb8")) << "\","
        << "\"eval_count\":" << res.eval_count << ",\"pixels\":" << res.pixels
        << ",\"pixels_complete\":" << res.pixels_complete << ",\"pixels_true\":" << res.pixels_true
        << ",\"pixels_uncertain\":" << res.pixels_uncertain << ",\"complete\":" << (res.complete ? "true" : "false")

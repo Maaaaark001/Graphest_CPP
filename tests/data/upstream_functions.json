@@ -1,0 +1,1302 @@
+{
+ "defs": [
+  {
+   "name": "false",
+   "kind": "nullary",
+   "arity": 0
+  },
+  {
+   "name": "true",
+   "kind": "nullary",
+   "arity": 0
+  },
+  {
+   "name": "e",
+   "kind": "nullary",
+   "arity": 0
+  },
+  {
+   "name": "gamma",
+   "kind": "nullary",
+   "arity": 0
+  },
+  {
+   "name": "γ",
+   "kind": "nullary",
+   "arity": 0
+  },
+  {
+   "name": "pi",
+   "kind": "constant",
+   "arity": 0
+  },
+  {
+   "name": "π",
+   "kind": "constant",
+   "arity": 0
+  },
+  {
+   "name": "i",
+   "kind": "Constant",
+   "arity": 0
+  },
+  {
+   "name": "m",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "n",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "r",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "t",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "theta",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "θ",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "x",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "y",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "<|x + i y|>",
+   "kind": "var",
+   "arity": 0
+  },
+  {
+   "name": "<n-theta>",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "abs",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "cos⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "sec⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "cosh⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "sech⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "Ai",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "Ai'",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "Bi",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "Bi'",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "arg",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "sin⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "csc⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "sinh⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "csch⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "tan⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "cot⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "tanh⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "coth⁻¹",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "ceil",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Chi",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Ci",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "~",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "cos",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sec",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "cosh",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sech",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "psi",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "ψ",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Ei",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "E",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "K",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "erf",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "erfc",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "erfi",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "exp",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "floor",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "C",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "S",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Gamma",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Γ",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Im",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "erf⁻¹",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "erfc⁻¹",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "li",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "log",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "logGamma",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "logΓ",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "-",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "!",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Re",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Shi",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Si",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sgn",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sin",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "csc",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sinc",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sinh",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "csch",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sqrt",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "tan",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "cot",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "tanh",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "coth",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "zeta",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "ζ",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "+",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "&&",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "atan2",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "I",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "J",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "K",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Y",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Beta",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Β",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "/",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "E",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "F",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Pi",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Π",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "=",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "En",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Gamma",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Γ",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "gamma",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "γ",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "P",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Q",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "gcd",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": ">=",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": ">",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "P⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "Q⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "cd⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "dc⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "cn⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "nc⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "dn⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "nd⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "sc⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "cs⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "sd⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "ds⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "sn⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "ns⁻¹",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "cd",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "cn",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "nc",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "cs",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "dc",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "dn",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "nd",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "ds",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "sc",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "sd",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "sn",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "ns",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "W",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "W",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "lcm",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "<=",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "log",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "<",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "max",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "min",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "mod",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "*",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "||",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "psi",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "ψ",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Li",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "^",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "^^",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "largest",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "smallest",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "root",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "-",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Beta",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "Β",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "I",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "Pi",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "Π",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "if",
+   "kind": "Function",
+   "arity": 3
+  },
+  {
+   "name": "I⁻¹",
+   "kind": "ternary",
+   "arity": 3
+  }
+ ],
+ "callable": [
+  {
+   "name": "abs",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "Ai",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "Ai'",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "Bi",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "Bi'",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "arg",
+   "kind": "unary_of_recip",
+   "arity": 1
+  },
+  {
+   "name": "ceil",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Chi",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Ci",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "cos",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sec",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "cosh",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sech",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "psi",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "ψ",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Ei",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "E",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "K",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "erf",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "erfc",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "erfi",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "exp",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "floor",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "C",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "S",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Gamma",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Γ",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Im",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "li",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "log",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "logGamma",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "logΓ",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Re",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Shi",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "Si",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sgn",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sin",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "csc",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sinc",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sinh",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "csch",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "sqrt",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "tan",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "cot",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "tanh",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "coth",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "zeta",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "ζ",
+   "kind": "unary",
+   "arity": 1
+  },
+  {
+   "name": "atan2",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "I",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "J",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "K",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Y",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Beta",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Β",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "E",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "F",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Pi",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Π",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "En",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Gamma",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Γ",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "gamma",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "γ",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "P",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Q",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "gcd",
+   "kind": "binary_of_recip",
+   "arity": 2
+  },
+  {
+   "name": "cd",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "cn",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "nc",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "cs",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "dc",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "dn",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "nd",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "ds",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "sc",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "sd",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "sn",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "ns",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "W",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "W",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "lcm",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "log",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "max",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "min",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "mod",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "psi",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "ψ",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Li",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "largest",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "smallest",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "root",
+   "kind": "binary",
+   "arity": 2
+  },
+  {
+   "name": "Beta",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "Β",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "I",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "Pi",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "Π",
+   "kind": "ternary",
+   "arity": 3
+  },
+  {
+   "name": "if",
+   "kind": "Function",
+   "arity": 3
+  }
+ ],
+ "missing": []
+}

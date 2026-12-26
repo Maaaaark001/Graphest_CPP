@@ -15,6 +15,20 @@ struct RenderOptions {
     int timeout_ms = 2000;
     std::string background = "#ffffff";
     std::string foreground = "#000000";
+    /* Upstream (`graph` binary) pipeline options. `width`/`height` are the
+       inner plot size; the output size is that plus the four paddings. */
+    double pen_size = 1.0;
+    std::string dilate = "1";
+    int pad_bottom = 0, pad_left = 0, pad_right = 0, pad_top = 0;
+    bool gray_alpha = false;
+    int mem_limit_mb = 1024;
+    /* Colour output selection for the upstream pipeline.  By default the
+       upstream ternary palette (black / blue / white) is used; with
+       `custom_colors` the ternary states map onto `background`/`foreground`,
+       and with `transparent_bg` the output is an RGBA alpha mask whose alpha
+       is True/Uncertain/False = 255/128/0 (used by the web canvas). */
+    bool custom_colors = false;
+    bool transparent_bg = false;
 };
 
 struct RenderResult {
@@ -37,5 +51,13 @@ struct RenderResult {
 /* Renders a parsed relation. The relation's parametric range may be updated for the viewport. */
 bool render_relation(Relation &rel, const RenderOptions &opts, RenderResult &out);
 bool encode_png_rgba(const std::vector<unsigned char> &rgba, int w, int h, std::vector<unsigned char> &out);
+
+/* Renders a relation with the upstream `graph` pipeline: ternary image at the
+   supersampled graph size, morphological dilation with the pen-size / --dilate
+   kernel, Triangle resampling and cropping. Fills `out.rgba` with the final
+   RGB (or LumaA16, see `opts.gray_alpha`) pixels and encodes them into `png`.
+   `out.width`/`out.height` are the output size including padding. */
+bool render_upstream_png(Relation &rel, const RenderOptions &opts, RenderResult &out,
+                         std::vector<unsigned char> &png);
 
 } // namespace gp

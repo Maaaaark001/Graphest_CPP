@@ -28,6 +28,7 @@ link_directories(${FLINT_LOCAL}/lib ${MSYS2_LOCAL}/lib ${MSYS_UCRT}/lib)
 
 set(CORE_SOURCES
   src/parser.cpp
+  src/image.cpp
   src/eval.cpp
   src/render.cpp
   src/api.cpp

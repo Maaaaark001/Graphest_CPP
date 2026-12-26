@@ -40,6 +40,19 @@ GP_API gp_result gp_render_png_ex(const char *utf8_relation,
                                   const char *background, const char *foreground,
                                   unsigned char **png_data, size_t *png_len);
 
+/* Upstream-compatible pipeline (ternary image + dilation + Triangle resampling).
+   `width`/`height` are the inner plot size; the output size is that plus the
+   four paddings. `dilate` is a binary matrix string such as "1" or
+   "0,1,0;1,1,1;0,1,0"; `pen_size` is the Mathematica-style pen width. */
+GP_API gp_result gp_render_png_v2(const char *utf8_relation,
+                                  double xmin, double xmax, double ymin, double ymax,
+                                  int width, int height, int ssaa, int threads, int timeout_ms,
+                                  const char *background, const char *foreground,
+                                  double pen_size, const char *dilate,
+                                  int pad_bottom, int pad_left, int pad_right, int pad_top,
+                                  int gray_alpha, int mem_limit_mb,
+                                  unsigned char **png_data, size_t *png_len);
+
 GP_API void gp_free(void *p);
 GP_API void gp_free_png(unsigned char *p);
 GP_API const char *gp_version(void);
