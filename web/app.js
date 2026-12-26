@@ -78,6 +78,7 @@
   let renderTimer = null;
   let parseTimer = null;
   let parseController = null;
+  let relationEditor = null;
   let saveTimer = null;
   const themeVars = {};
 
@@ -567,7 +568,7 @@
     if (parseTimer) clearTimeout(parseTimer);
     parseTimer = setTimeout(() => {
       parseTimer = null;
-      runParse($('relation-input').value);
+      Promise.resolve(runParse($('relation-input').value)).then(() => renderEditor());
     }, PARSE_DEBOUNCE_MS);
   }
 
@@ -582,6 +583,7 @@
     state.parse = { text: '', ok: false, type: null, error: null };
     setParseStatus({ ok: null });
     input.focus();
+    renderEditor();
   }
 
   function buildRow(rel) {
@@ -1144,6 +1146,7 @@
       state.parse = { text: '', ok: false, type: null, error: null };
       setParseStatus({ ok: null });
       $('relation-input').focus();
+      renderEditor();
     });
     $('btn-reset').addEventListener('click', resetView);
     $('btn-zoom-in').addEventListener('click', () => zoomAt(cssW / 2, cssH / 2, ZOOM_FACTOR));
@@ -1181,10 +1184,52 @@
       const open = rail.classList.toggle('open');
       $('btn-rail').setAttribute('aria-expanded', String(open));
     });
-    $('relation-input').addEventListener('keydown', (e) => {
+    const relationInput = $('relation-input');
+    relationInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); submitRelation(); }
     });
-    $('relation-input').addEventListener('input', scheduleParse);
+    relationInput.addEventListener('input', scheduleParse);
+    if (globalThis.GraphestEditor) {
+      relationEditor = globalThis.GraphestEditor.attachRelationEditor(relationInput, {
+        getError: currentEditorError,
+      });
+      populateSymbols();
+    }
+  }
+
+  function currentEditorError() {
+    const st = state.parse;
+    if (!st || st.ok !== false || !st.error) return null;
+    if (st.text !== $('relation-input').value.trim()) return null;
+    return st.error;
+  }
+
+  function renderEditor() {
+    if (relationEditor) relationEditor.render();
+  }
+
+  function populateSymbols() {
+    const row = $('symbols-row');
+    if (!row) return;
+    row.textContent = '';
+    const input = $('relation-input');
+    const GE = globalThis.GraphestEditor;
+    const symbols = (GE && GE.SYMBOLS) || [];
+    for (const sym of symbols) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = sym.label;
+      btn.title = sym.title || sym.label;
+      btn.setAttribute('aria-label', '插入 ' + (sym.title || sym.label));
+      btn.addEventListener('mousedown', (e) => e.preventDefault());
+      btn.addEventListener('click', () => {
+        if (sym.left !== undefined) GE.insertPairAtSelection(input, sym.left, sym.right);
+        else GE.insertTextAtSelection(input, sym.text !== undefined ? sym.text : sym.label);
+        input.focus();
+        renderEditor();
+      });
+      row.appendChild(btn);
+    }
   }
 
 

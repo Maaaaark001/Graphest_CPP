@@ -6,6 +6,7 @@
   <title>可靠函数作图器 · Graphest Web</title>
   <link rel='icon' type='image/svg+xml' href='./favicon.svg'>
   <link rel='stylesheet' href='./styles.css'>
+  <script src='./editor.js' defer></script>
   <script src='./app.js' defer></script>
 </head>
 <body>
@@ -65,6 +66,7 @@
         <label class='block-label' for='relation-input'>关系</label>
         <input id='relation-input' class='relation-input' type='text' autocomplete='off' spellcheck='false' placeholder='例如 y = sin(x) · x^2 + y^2 = 1 · r = 1 · x = cos(t) ∧ y = sin(t)' aria-describedby='parse-status'>
         <div id='parse-status' class='parse-status' role='status' aria-live='polite'></div>
+        <div class='symbols-row' id='symbols-row' role='group' aria-label='插入符号'></div>
         <div class='input-actions'>
           <button type='button' class='primary-btn' id='add-btn'>添加</button>
           <button type='button' class='ghost-btn' id='clear-btn'>清空</button>
