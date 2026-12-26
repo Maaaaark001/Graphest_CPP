@@ -180,6 +180,78 @@ void poly_eval_interval(Arb &acc, const std::vector<Arb> &cs, const Arb &x) {
     }
 }
 
+
+// Real roots of a polynomial with double coefficients (ascending order), simple
+// roots only; a double root may be missed, in which case the caller falls back.
+void double_poly_roots(const std::vector<double> &c, std::vector<double> &roots) {
+    size_t n = c.size();
+    while (n > 1 && c[n - 1] == 0.0) --n;
+    if (n < 2) return;
+    auto eval = [&](double x) {
+        double r = c[n - 1];
+        for (size_t i = n - 1; i-- > 0;) r = r * x + c[i];
+        return r;
+    };
+    double lead = std::fabs(c[n - 1]);
+    double bound = 0.0;
+    for (size_t i = 0; i + 1 < n; ++i) bound = std::max(bound, std::fabs(c[i] / lead));
+    bound += 1.0;
+    if (!std::isfinite(bound)) return;
+    const int N = 256;
+    double px = -bound, pf = eval(px);
+    if (pf == 0.0) roots.push_back(px);
+    for (int i = 1; i <= N; ++i) {
+        double x = -bound + 2.0 * bound * i / N;
+        double f = eval(x);
+        if (f == 0.0) { roots.push_back(x); px = x; pf = f; continue; }
+        if (pf * f < 0.0) {
+            double a = px, b = x, fa = pf;
+            for (int k = 0; k < 80; ++k) {
+                double m = 0.5 * (a + b);
+                double fm = eval(m);
+                if (fm == 0.0) { a = b = m; break; }
+                if ((fa < 0) == (fm < 0)) { a = m; fa = fm; } else b = m;
+            }
+            roots.push_back(0.5 * (a + b));
+        }
+        px = x; pf = f;
+    }
+    std::sort(roots.begin(), roots.end());
+}
+
+// Encloses the root of the polynomial family p(y) = sum cs[i] y^i with interval
+// coefficients near the candidate root y0, using interval Newton steps on the
+// interval polynomial.  Returns false when the iteration does not contract.
+bool root_newton_enclosure(const std::vector<Arb> &cs, const std::vector<Arb> &dc,
+                           double y0, Arb &out) {
+    Arb yv; arb_set_d(yv.raw(), y0);
+    Arb fy, dy; poly_eval_interval(fy, cs, yv); poly_eval_interval(dy, dc, yv);
+    if (!arb_valid(fy.raw()) || !arb_valid(dy.raw()) || contains_zero(dy.raw())) return false;
+    double flo, fhi, dlo, dhi; bounds_d(fy.raw(), flo, fhi); bounds_d(dy.raw(), dlo, dhi);
+    double fmax = std::max(std::fabs(flo), std::fabs(fhi));
+    double dmin = std::min(std::fabs(dlo), std::fabs(dhi));
+    if (!(dmin > 0.0)) return false;
+    double w = std::max(1e-9 * std::max(1.0, std::fabs(y0)), 2.0 * fmax / dmin + 1e-12);
+    if (!std::isfinite(w) || w > 1e6) return false;
+    Arb Y = make_interval(y0 - w, y0 + w);
+    for (int iter = 0; iter < 6; ++iter) {
+        Arb mid; arb_set_d(mid.raw(), y0);
+        Arb fy2, dy2; poly_eval_interval(fy2, cs, Y); poly_eval_interval(dy2, dc, Y);
+        if (!arb_valid(fy2.raw()) || !arb_valid(dy2.raw()) || contains_zero(dy2.raw())) return false;
+        Arb q; arb_div(q.raw(), fy2.raw(), dy2.raw(), PREC);
+        Arb N; arb_sub(N.raw(), mid.raw(), q.raw(), PREC);
+        Arb inter;
+        if (!arb_intersection(inter.raw(), N.raw(), Y.raw(), PREC)) return false;
+        Y = inter;
+        double l, h; bounds_d(Y.raw(), l, h);
+        double nm = 0.5 * (l + h);
+        if (nm == y0 || !std::isfinite(nm)) break;
+        y0 = nm;
+    }
+    out = Y;
+    return true;
+}
+
 // All real roots of a polynomial with exact rational coefficients. Returns
 // false when some coefficient is not an exact rational number.
 bool polynomial_real_roots_exact(const std::vector<Arb> &cs, std::vector<PolyRoot> &out) {
@@ -1323,9 +1395,10 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         if (all_exact) {
             polynomial_real_roots_exact(cs, roots);
         } else {
-            std::vector<Arb> mids;
-            for (auto &c : cs) { Arb m; arb_set_arf(m.raw(), arb_midref(c.raw())); mids.push_back(std::move(m)); }
-            polynomial_real_roots_exact(mids, roots);
+            std::vector<double> cd, rd;
+            for (auto &c : cs) cd.push_back(arf_get_d(arb_midref(c.raw()), ARF_RND_NEAR));
+            double_poly_roots(cd, rd);
+            for (double t : rd) { PolyRoot pr; arb_set_d(pr.x.raw(), t); pr.mult = 1; roots.push_back(std::move(pr)); }
         }
         long pos = 0;
         std::vector<Arb> cands;
@@ -1334,38 +1407,68 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
             if (pos < ki && ki <= pos + mult) cands.push_back(r.x);
             pos += mult;
         }
+        if (!all_exact && deg == 2) {
+            // The midpoint polynomial may have no real root while other members of
+            // the family do (and vice versa).  For a quadratic the discriminant
+            // settles it: if it is definitely negative, no member has a real root.
+            Arb disc, t1, t2, four(4.0);
+            arb_mul(t1.raw(), cs[1].raw(), cs[1].raw(), PREC);
+            arb_mul(t2.raw(), cs[0].raw(), cs[2].raw(), PREC);
+            arb_mul(t2.raw(), t2.raw(), four.raw(), PREC);
+            arb_sub(disc.raw(), t1.raw(), t2.raw(), PREC);
+            if (arb_valid(disc.raw()) && arb_is_negative(disc.raw())) return none_val();
+        }
         if (cands.empty()) return all_exact ? none_val() : partial_entire();
         if (all_exact) {
             if (!arb_is_finite(cands[0].raw())) return partial_entire();
             return make_val(std::move(cands[0]), d);
         }
-        // Interval coefficients: certify the candidate enclosure against the
-        // interval polynomial (sign change at the ends, monotone inside).
+        // Interval coefficients: enclose the k-th root of the coefficient family by
+        // bisection with definite-sign tests on the interval polynomial.  A sign
+        // change across the bracket certifies a root for every coefficient choice,
+        // so the bisection shrinks onto the actual spread of the roots.
+        auto poly_sign_at = [&cs](double t) -> int {
+            Arb x; arb_set_d(x.raw(), t);
+            Arb val; poly_eval_interval(val, cs, x);
+            if (!arb_valid(val.raw())) return 0;
+            if (arb_is_positive(val.raw())) return 1;
+            if (arb_is_negative(val.raw())) return -1;
+            return 0;
+        };
         std::vector<Arb> dc;
         for (size_t i = 1; i < cs.size(); ++i) { Arb t; arb_mul_si(t.raw(), cs[i].raw(), (slong)i, PREC); dc.push_back(std::move(t)); }
-        Arb zero(0.0);
         std::vector<Arb> verified;
         for (auto &cand : cands) {
-            Arb val; poly_eval_interval(val, cs, cand);
-            if (!interval_overlaps(val.raw(), zero.raw())) continue;
-            Arb dv; poly_eval_interval(dv, dc, cand);
-            if (interval_overlaps(dv.raw(), zero.raw())) continue;
-            double lo, hi; bounds_d(cand.raw(), lo, hi);
-            Arb flo, fhi, la(lo), ha(hi);
-            poly_eval_interval(flo, cs, la);
-            poly_eval_interval(fhi, cs, ha);
-            bool opposite = (arb_is_negative(flo.raw()) && arb_is_positive(fhi.raw())) ||
-                            (arb_is_positive(flo.raw()) && arb_is_negative(fhi.raw()));
-            if (opposite) verified.push_back(cand);
+            double cl, ch; bounds_d(cand.raw(), cl, ch);
+            if (!std::isfinite(cl) || !std::isfinite(ch)) continue;
+            Arb newton;
+            if (root_newton_enclosure(cs, dc, 0.5 * (cl + ch), newton)) { verified.push_back(std::move(newton)); continue; }
+            double w = std::max(ch - cl, 1e-15 * std::max(1.0, std::fabs(cl)));
+            double lo = cl - w, hi = ch + w; int slo = 0, shi = 0; bool bracketed = false;
+            for (int attempt = 0; attempt < 64; ++attempt) {
+                slo = poly_sign_at(lo); shi = poly_sign_at(hi);
+                if (slo != 0 && shi != 0 && slo != shi) { bracketed = true; break; }
+                w *= 2.0; lo = cl - w; hi = ch + w;
+                if (!std::isfinite(lo) || !std::isfinite(hi)) break;
+            }
+            if (!bracketed) continue;
+            for (int iter = 0; iter < 48; ++iter) {
+                double mid = 0.5 * (lo + hi);
+                if (!(mid > lo && mid < hi)) break;
+                int sm = poly_sign_at(mid);
+                if (sm == 0) break;
+                if (sm == slo) lo = mid; else hi = mid;
+            }
+            verified.push_back(make_interval(lo, hi));
         }
         if (verified.empty()) return partial_entire();
         if (verified.size() == 1) {
             if (!arb_is_finite(verified[0].raw())) return partial_entire();
-            return make_val(std::move(verified[0]), DEF_PARTIAL);
+            return make_val(std::move(verified[0]), d);
         }
         Arb hull; arb_set(hull.raw(), verified[0].raw());
         for (size_t i = 1; i < verified.size(); ++i) arb_union(hull.raw(), hull.raw(), verified[i].raw(), PREC);
-        return make_val(std::move(hull), DEF_PARTIAL);
+        return make_val(std::move(hull), d);
     }
     case Op::If: {
         Tri c = eval_bool_impl(*e.args[0], args);
