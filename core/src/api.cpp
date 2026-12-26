@@ -196,4 +196,23 @@ GP_API const char *gp_version(void) { return kVersion; }
 GP_API const char *gp_upstream_commit(void) { return kUpstreamCommit; }
 GP_API const char *gp_upstream_version(void) { return kUpstreamVersion; }
 
+// Debug helper used by the parity tooling: evaluates an expression with its
+// variables bound to intervals and reports the decoration and the enclosure.
+// `mask` bit 0 binds x to [xlo, xhi], bit 1 binds y to [ylo, yhi].
+GP_API void gp_eval_probe(const char *utf8_expr, int mask,
+                          double xlo, double xhi, double ylo, double yhi,
+                          int *def, double *lo, double *hi) {
+    if (def) *def = DEF_NONE;
+    if (lo) *lo = 0.0;
+    if (hi) *hi = 0.0;
+    ExprPtr e; ParseError err;
+    if (!parse_expression_only(utf8_expr, e, err)) return;
+    Args args;
+    if (mask & 1) { args.has_x = true; args.x = make_interval(xlo, xhi); }
+    if (mask & 2) { args.has_y = true; args.y = make_interval(ylo, yhi); }
+    IVal v = eval_real(*e, args);
+    if (def) *def = (int)v.def;
+    if (lo && hi) bounds_d(v.a.raw(), *lo, *hi);
+}
+
 }

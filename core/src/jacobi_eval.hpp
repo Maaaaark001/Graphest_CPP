@@ -92,8 +92,16 @@ inline Arb am_fn(const Arb &r, const Arb &m, double x, bool lower, bool upper) {
         }
         return dir * kInf;
     };
-    return interval_d(search(lower, -1.0, true), search(upper, 1.0, false));
+    const double lo = search(lower, -1.0, true);
+    const double hi = search(upper, 1.0, false);
+    // Arb has no half-infinite intervals: a bound that was not requested is set
+    // to the requested one, so that only the side the caller reads is meaningful.
+    if (lower && upper) return interval_d(lo, hi);
+    if (lower) return interval_d(lo, lo);
+    if (upper) return interval_d(hi, hi);
+    return Arb::entire();
 }
+
 
 enum class Amp : unsigned char { Chi, Phi };
 

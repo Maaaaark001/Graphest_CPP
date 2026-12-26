@@ -103,6 +103,27 @@ struct Acb {
     acb_srcptr raw() const { return v; }
 };
 
+// Point evaluation of an incomplete elliptic integral (kind 0=F, 1=E, 2=Pi) at
+// phi with the given m and (for Pi) n.  Returns false when FLINT cannot
+// produce a real enclosure.
+static bool elliptic_inc_point_eval(int kind, arb_srcptr n, arb_srcptr m, double phi,
+                                    double &lo, double &hi) {
+    Acb cphi, cm, cn, out;
+    Arb tp;
+    arb_set_d(tp.raw(), phi); acb_set_arb(cphi.raw(), tp.raw());
+    acb_set_arb(cm.raw(), m);
+    if (kind == 2) acb_set_arb(cn.raw(), n);
+    if (kind == 0) acb_elliptic_f(out.raw(), cphi.raw(), cm.raw(), 0, PREC);
+    else if (kind == 1) acb_elliptic_e_inc(out.raw(), cphi.raw(), cm.raw(), 0, PREC);
+    else acb_elliptic_pi_inc(out.raw(), cn.raw(), cphi.raw(), cm.raw(), 0, PREC);
+    if (!acb_is_finite(out.raw())) return false;
+    // The real part is the Cauchy principal value where the integral is improper.
+    Arb re; acb_get_real(re.raw(), out.raw());
+    if (!arb_valid(re.raw())) return false;
+    bounds_d(re.raw(), lo, hi);
+    return true;
+}
+
 CVal cval_none() { CVal z; z.re = none_val(); z.im = none_val(); return z; }
 CVal cval_from_ival(const IVal &x) { CVal z; z.re = x; z.im.a = Arb(0.0); z.im.def = x.def; return z; }
 CVal cval_from_acb(const acb_t c, Def d) {
@@ -790,6 +811,30 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
             // psi(n, x): n-th polygamma; FLINT acb_polygamma(res, s=n, z=x).
             IVal n = arg(0), x = arg(1);
             if (n.def == DEF_NONE || x.def == DEF_NONE) return none_val();
+            {
+                // For even n >= 2, psi^(n) is increasing on each branch between the
+                // poles 0, -1, -2, ...  Use the tight endpoint enclosure there.
+                long ni = -1;
+                if (is_exact_si(n.a.raw(), ni) && ni >= 2 && (ni % 2 == 0)) {
+                    double a, b; bounds_d(x.a.raw(), a, b);
+                    double ia = std::ceil(a), ib = std::floor(b);
+                    if (!(ia <= ib && ia <= 0.0) && std::isfinite(a) && std::isfinite(b)) {
+                        auto pg_point = [ni](double t, double &lo, double &hi) -> bool {
+                            Arb ta, sa; arb_set_d(ta.raw(), t); arb_set_si(sa.raw(), ni);
+                            Acb cn, cz, out; acb_set_arb(cn.raw(), sa.raw()); acb_set_arb(cz.raw(), ta.raw());
+                            acb_polygamma(out.raw(), cn.raw(), cz.raw(), PREC);
+                            if (!acb_is_finite(out.raw())) return false;
+                            Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
+                            if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return false;
+                            bounds_d(re.raw(), lo, hi);
+                            return true;
+                        };
+                        double lo = 0, hi = 0, lo2 = 0, hi2 = 0;
+                        if (pg_point(a, lo, hi) && pg_point(b, lo2, hi2))
+                            return make_val(make_interval(lo, hi2), min_def(n.def, x.def));
+                    }
+                }
+            }
             Acb cn, cx, out;
             acb_set_arb(cn.raw(), n.a.raw()); acb_set_arb(cx.raw(), x.a.raw());
             acb_polygamma(out.raw(), cn.raw(), cx.raw(), PREC);
@@ -799,6 +844,27 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
             return make_val(std::move(re), min_def(n.def, x.def));
         }
         IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
+        {
+            // psi is increasing on each branch between the poles 0, -1, -2, ...
+            // Over a pole-free interval the tight enclosure is [psi(a), psi(b)].
+            double a, b; bounds_d(x.a.raw(), a, b);
+            double ia = std::ceil(a), ib = std::floor(b);
+            if (ia <= ib && ia <= 0.0) return partial_entire();
+            if (std::isfinite(a) && std::isfinite(b)) {
+                auto psi_point = [](double t, double &lo, double &hi) -> bool {
+                    Arb ta, r; arb_set_d(ta.raw(), t);
+                    arb_digamma(r.raw(), ta.raw(), PREC);
+                    if (!arb_valid(r.raw())) return false;
+                    bounds_d(r.raw(), lo, hi);
+                    return true;
+                };
+                double lo = 0, hi = 0;
+                if (psi_point(a, lo, hi)) {
+                    double lo2, hi2;
+                    if (psi_point(b, lo2, hi2)) return make_val(make_interval(lo, hi2), x.def);
+                }
+            }
+        }
         if (has_nonpositive_integer_pole(x.a)) return partial_entire();
         Arb r; arb_digamma(r.raw(), x.a.raw(), PREC);
         if (!arb_valid(r.raw())) return partial_entire();
@@ -833,7 +899,9 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         if (s.def == DEF_NONE || z.def == DEF_NONE) return none_val();
         // Real domain: z >= 0 (the incomplete gamma has a branch cut on z < 0).
         IVal zc; if (!clip_to_domain(z, 0.0, INFINITY, zc)) return none_val();
-        if (has_nonpositive_integer_pole(s.a)) return partial_entire();
+        // Upstream gamma.rs/gamma_inc.rs: Γ(a, x) is decreasing on x >= 0 for every
+        // real a, including a = 0, -1, -2, ... (where Γ(a, x) -> +inf as x -> 0+),
+        // so FLINT's continued-fraction/recurrence evaluation is used as-is.
         Arb r;
         if (e.op == Op::GammaInc || e.op == Op::GammaIncReg) arb_hypgeom_gamma_upper(r.raw(), s.a.raw(), zc.a.raw(), e.op == Op::GammaIncReg ? 1 : 0, PREC);
         else arb_hypgeom_gamma_lower(r.raw(), s.a.raw(), zc.a.raw(), e.op == Op::GammaIncLowerReg ? 1 : 0, PREC);
@@ -1001,6 +1069,63 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         Def d = min_def(phi.def, m.def);
         if (kind == 2) d = min_def(d, n.def);
         if (!certainly) d = DEF_PARTIAL;
+        // Tight enclosure by monotonicity when the parameters are points: F and E
+        // increase in phi, and Pi increases in phi on every branch on which its
+        // integrand is positive (decreases where it is negative).  The enclosure is
+        // then the hull of the endpoint values.
+        if (cert == 2 && (kind != 2 || nlo == nhi) &&
+            std::isfinite(plo) && std::isfinite(phi_hi) &&
+            std::isfinite(mlo) && std::isfinite(mhi)) {
+            // Poles of the integrand of Pi(n, phi, m): phi = k*pi +/- asin(1/sqrt(n))
+            // for n > 1, and phi = pi/2 + k*pi for n = 1.
+            auto pole_in = [&](double a, double b) -> bool {
+                if (kind != 2 || nhi < 1.0) return false;
+                double th = (nhi > 1.0) ? std::asin(1.0 / std::sqrt(nhi)) : PI_D / 2.0;
+                if (b - a >= PI_D) return true;
+                double k0 = std::floor(a / PI_D) - 1.0;
+                for (int j = 0; j < 4; ++j) {
+                    double k = k0 + j;
+                    if (k * PI_D + th >= a && k * PI_D + th <= b) return true;
+                    if (k * PI_D - th >= a && k * PI_D - th <= b) return true;
+                }
+                return false;
+            };
+            // Whether the integrand of Pi(n, phi, m) is positive on [a, b] (no pole inside).
+            auto increasing = [&](double a, double b) -> bool {
+                if (kind != 2 || nhi < 1.0 || nhi == 1.0) return true;
+                double th = std::asin(1.0 / std::sqrt(nhi));
+                double t = std::fmod(0.5 * (a + b), PI_D);
+                if (t < 0.0) t += PI_D;
+                return t < th || t > PI_D - th;
+            };
+            // The value at an endpoint phi with the whole m interval is a bound
+            // for every m in the interval, so no monotonicity in m is needed.
+            auto seg = [&](double a, double b, double &lo, double &hi) -> bool {
+                bool incr = increasing(a, b);
+                double pl = incr ? a : b;      // phi at which the infimum is attained
+                double ph = incr ? b : a;      // phi at which the supremum is attained
+                double l1, h1, l2, h2;
+                if (!elliptic_inc_point_eval(kind, n.a.raw(), m.a.raw(), pl, l1, h1)) return false;
+                if (a == b) { lo = l1; hi = h1; return lo <= hi; }
+                if (!elliptic_inc_point_eval(kind, n.a.raw(), m.a.raw(), ph, l2, h2)) return false;
+                lo = l1; hi = h2;
+                return lo <= hi;
+            };
+            // The integrand is even in phi, so the integral is odd.
+            double lo = 0.0, hi = 0.0;
+            bool ok = !pole_in(plo, phi_hi) && !pole_in(-phi_hi, -plo);
+            if (ok) {
+                if (plo >= 0.0) ok = seg(plo, phi_hi, lo, hi);
+                else if (phi_hi <= 0.0) { double l, h; ok = seg(-phi_hi, -plo, l, h); lo = -h; hi = -l; }
+                else {
+                    double l1, h1, l2, h2;
+                    ok = seg(0.0, -plo, l1, h1) && seg(0.0, phi_hi, l2, h2);
+                    if (ok) { lo = std::min(-h1, l2); hi = std::max(-l1, h2); }
+                }
+            }
+            if (!ok) return partial_entire();
+            return make_val(make_interval(lo, hi), d);
+        }
         Acb cn, cphi, cm, out;
         acb_set_arb(cphi.raw(), phi.a.raw()); acb_set_arb(cm.raw(), m.a.raw());
         if (kind == 2) acb_set_arb(cn.raw(), n.a.raw());
@@ -1121,6 +1246,28 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
             if (s.def == DEF_NONE || x.def == DEF_NONE) return none_val();
             // Li_s(x) has a branch cut on the real axis for x > 1.
             IVal xc; if (!clip_to_domain(x, -INFINITY, 1.0, xc)) return none_val();
+            {
+                // For s > 0, Li_s is increasing on (-inf, 1].  A tight enclosure
+                // comes from evaluating the endpoints instead of the whole interval.
+                double sa, sb; bounds_d(s.a.raw(), sa, sb);
+                double a, b; bounds_d(xc.a.raw(), a, b);
+                if (sa > 0.0 && std::isfinite(a) && std::isfinite(b)) {
+                    auto li_point = [&](double t, double &lo, double &hi) -> bool {
+                        Arb ta; arb_set_d(ta.raw(), t);
+                        Acb cs, cz, out;
+                        acb_set_arb(cs.raw(), s.a.raw()); acb_set_arb(cz.raw(), ta.raw());
+                        acb_polylog(out.raw(), cs.raw(), cz.raw(), PREC);
+                        if (!acb_is_finite(out.raw())) return false;
+                        Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
+                        if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return false;
+                        bounds_d(re.raw(), lo, hi);
+                        return true;
+                    };
+                    double lo = 0, hi = 0, lo2 = 0, hi2 = 0;
+                    if (li_point(a, lo, hi) && li_point(b, lo2, hi2))
+                        return make_val(make_interval(lo, hi2), min_def(s.def, xc.def));
+                }
+            }
             Acb cs, cx, out;
             acb_set_arb(cs.raw(), s.a.raw()); acb_set_arb(cx.raw(), xc.a.raw());
             acb_polylog(out.raw(), cs.raw(), cx.raw(), PREC);
