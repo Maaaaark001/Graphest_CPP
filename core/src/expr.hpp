@@ -34,6 +34,8 @@ enum class Op {
     InverseGammaIncReg, InverseGammaIncLowerReg, InverseBetaIncReg,
     JacobiSN, JacobiCN, JacobiDN, JacobiNS, JacobiNC, JacobiND,
     JacobiSC, JacobiSD, JacobiCS, JacobiCD, JacobiDS, JacobiDC,
+    InverseJacobiCD, InverseJacobiCN, InverseJacobiDN,
+    InverseJacobiSC, InverseJacobiSD, InverseJacobiSN,
     Root,
     BoolConst, Eq, Ne, Lt, Le, Gt, Ge, And, Or, Not,
     List

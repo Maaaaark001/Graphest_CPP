@@ -834,6 +834,26 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         Def d = defined ? min_def(u.def, m.def) : DEF_PARTIAL;
         return make_val(std::move(out), d);
     }
+    case Op::InverseJacobiCD: case Op::InverseJacobiCN: case Op::InverseJacobiDN:
+    case Op::InverseJacobiSC: case Op::InverseJacobiSD: case Op::InverseJacobiSN: {
+        IVal x = arg(0), m = arg(1);
+        if (x.def == DEF_NONE || m.def == DEF_NONE) return none_val();
+        JacP p = JacP::C, q = JacP::D;
+        switch (e.op) {
+        case Op::InverseJacobiCD: p = JacP::C; q = JacP::D; break;
+        case Op::InverseJacobiCN: p = JacP::C; q = JacP::N; break;
+        case Op::InverseJacobiDN: p = JacP::D; q = JacP::N; break;
+        case Op::InverseJacobiSC: p = JacP::S; q = JacP::C; break;
+        case Op::InverseJacobiSD: p = JacP::S; q = JacP::D; break;
+        default: p = JacP::S; q = JacP::N; break;
+        }
+        jacobi_detail::InvDef dd = jacobi_detail::inv_domain(x.a, m.a, p, q);
+        if (!dd.possible) return none_val();
+        Def d = dd.certain ? min_def(x.def, m.def) : DEF_PARTIAL;
+        Arb out;
+        if (!jacobi_detail::inv_eval(x.a, m.a, p, q, out)) return none_val();
+        return make_val(std::move(out), d);
+    }
     case Op::BesselJ: case Op::BesselY: case Op::BesselI: case Op::BesselK: {
         IVal nu = arg(0), z = arg(1);
         if (nu.def == DEF_NONE || z.def == DEF_NONE) return none_val();

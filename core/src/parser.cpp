@@ -168,6 +168,10 @@ std::vector<Token> lex(const std::string &src) {
 
 struct FuncSpec { Op op; int min_args; int max_args; };
 
+// Sentinel for functions that upstream defines as left-associative binary functions and thus
+// accepts any number of arguments (>= 2): gcd, lcm, max, min.
+constexpr int kVariadic = 1 << 30;
+
 // Canonicalizes Unicode aliases and inverse superscripts.
 std::string canonical_name(const std::string &raw) {
     std::string n = raw;
@@ -196,6 +200,12 @@ std::string canonical_name(const std::string &raw) {
         else if (b == "csch") n = "acsch"; else if (b == "sech") n = "asech"; else if (b == "coth") n = "acoth";
         else if (b == "erf") n = "erfInv"; else if (b == "erfc") n = "erfcInv";
         else if (b == "P") n = "invP"; else if (b == "Q") n = "invQ"; else if (b == "I") n = "invI";
+        else if (b == "cd") n = "invCD"; else if (b == "dc") n = "invDC";
+        else if (b == "cn") n = "invCN"; else if (b == "nc") n = "invNC";
+        else if (b == "dn") n = "invDN"; else if (b == "nd") n = "invND";
+        else if (b == "sc") n = "invSC"; else if (b == "cs") n = "invCS";
+        else if (b == "sd") n = "invSD"; else if (b == "ds") n = "invDS";
+        else if (b == "sn") n = "invSN"; else if (b == "ns") n = "invNS";
         else return "";
     }
     return n;
@@ -214,8 +224,8 @@ static const std::map<std::string, FuncSpec> kFuncTable = {
     {"asinh", {Op::Asinh, 1, 1}}, {"acosh", {Op::Acosh, 1, 1}}, {"atanh", {Op::Atanh, 1, 1}},
     {"acsch", {Op::Acsch, 1, 1}}, {"asech", {Op::Asech, 1, 1}}, {"acoth", {Op::Acoth, 1, 1}},
     {"floor", {Op::Floor, 1, 1}}, {"ceil", {Op::Ceil, 1, 1}}, {"round", {Op::Round, 1, 1}},
-    {"sgn", {Op::Sign, 1, 1}}, {"mod", {Op::Mod, 2, 2}}, {"gcd", {Op::Gcd, 1, 16}}, {"lcm", {Op::Lcm, 1, 16}},
-    {"max", {Op::Max, 1, 32}}, {"min", {Op::Min, 1, 32}}, {"hypot", {Op::Hypot, 2, 2}},
+    {"sgn", {Op::Sign, 1, 1}}, {"mod", {Op::Mod, 2, 2}}, {"gcd", {Op::Gcd, 2, kVariadic}}, {"lcm", {Op::Lcm, 2, kVariadic}},
+    {"max", {Op::Max, 2, kVariadic}}, {"min", {Op::Min, 2, kVariadic}}, {"hypot", {Op::Hypot, 2, 2}},
     {"sinc", {Op::Sinc, 1, 1}}, {"erf", {Op::Erf, 1, 1}}, {"erfc", {Op::Erfc, 1, 1}}, {"erfi", {Op::Erfi, 1, 1}},
     {"erfInv", {Op::ErfInv, 1, 1}}, {"erfcInv", {Op::ErfcInv, 1, 1}},
     {"Gamma", {Op::Gamma, 1, 2}}, {"GammaInc", {Op::GammaInc, 2, 2}}, {"gammaInc", {Op::GammaIncLower, 2, 2}},
@@ -240,6 +250,12 @@ static const std::map<std::string, FuncSpec> kFuncTable = {
     {"ns", {Op::JacobiNS, 2, 2}}, {"nc", {Op::JacobiNC, 2, 2}}, {"nd", {Op::JacobiND, 2, 2}},
     {"sc", {Op::JacobiSC, 2, 2}}, {"sd", {Op::JacobiSD, 2, 2}}, {"cs", {Op::JacobiCS, 2, 2}},
     {"cd", {Op::JacobiCD, 2, 2}}, {"ds", {Op::JacobiDS, 2, 2}}, {"dc", {Op::JacobiDC, 2, 2}},
+    {"invCD", {Op::InverseJacobiCD, 2, 2}}, {"invDC", {Op::InverseJacobiCD, 2, 2}},
+    {"invCN", {Op::InverseJacobiCN, 2, 2}}, {"invNC", {Op::InverseJacobiCN, 2, 2}},
+    {"invDN", {Op::InverseJacobiDN, 2, 2}}, {"invND", {Op::InverseJacobiDN, 2, 2}},
+    {"invSC", {Op::InverseJacobiSC, 2, 2}}, {"invCS", {Op::InverseJacobiSC, 2, 2}},
+    {"invSD", {Op::InverseJacobiSD, 2, 2}}, {"invDS", {Op::InverseJacobiSD, 2, 2}},
+    {"invSN", {Op::InverseJacobiSN, 2, 2}}, {"invNS", {Op::InverseJacobiSN, 2, 2}},
 };
 
 // Returns true if the name is a function; fills spec (base overload).
@@ -260,6 +276,7 @@ bool resolve_call(const std::string &raw, size_t argc, Op &op, std::string &err)
     auto need = [&](int lo, int hi) {
         if ((int)argc >= lo && (int)argc <= hi) return true;
         if (lo == hi) err = "expects " + std::to_string(lo) + " argument(s)";
+        else if (hi >= kVariadic) err = "expects at least " + std::to_string(lo) + " arguments";
         else err = "expects " + std::to_string(lo) + " to " + std::to_string(hi) + " arguments";
         return false;
     };
@@ -294,6 +311,8 @@ bool real_only_op(Op op) {
     case Op::InverseGammaIncReg: case Op::InverseGammaIncLowerReg: case Op::InverseBetaIncReg:
     case Op::JacobiSN: case Op::JacobiCN: case Op::JacobiDN: case Op::JacobiNS: case Op::JacobiNC: case Op::JacobiND:
     case Op::JacobiSC: case Op::JacobiSD: case Op::JacobiCS: case Op::JacobiCD: case Op::JacobiDS: case Op::JacobiDC:
+    case Op::InverseJacobiCD: case Op::InverseJacobiCN: case Op::InverseJacobiDN:
+    case Op::InverseJacobiSC: case Op::InverseJacobiSD: case Op::InverseJacobiSN:
         return true;
     default: return false;
     }
@@ -638,6 +657,16 @@ struct Parser {
                 std::string why;
                 if (!resolve_call(key, args.size(), op, why))
                     return fail(t.start, rp, "function `" + raw + "` " + why), nullptr;
+                // Upstream Def::binary_of_recip: dc⁻¹(x, m) = cd⁻¹(1/x, m), etc.
+                {
+                    const std::string cn = canonical_name(key);
+                    const bool recip = cn == "invDC" || cn == "invNC" || cn == "invND" ||
+                                       cn == "invCS" || cn == "invDS" || cn == "invNS";
+                    if (recip) {
+                        ExprPtr one = mk_num(Arb(1.0), args[0]->start, args[0]->start);
+                        args[0] = mk(Op::Div, {one, args[0]}, args[0]->start, args[0]->end);
+                    }
+                }
                 if (op == Op::RankedMin || op == Op::RankedMax) {
                     if (args[0]->type != ValType::List || args[1]->type != ValType::Real)
                         return fail(t.start, rp, "`rankedMin`/`rankedMax` expects a list and an index"), nullptr;
@@ -660,6 +689,13 @@ struct Parser {
                     result = ValType::Real;
                 } else {
                     for (auto &a : args) if (a->type == ValType::Complex) result = ValType::Complex;
+                }
+                // Upstream defines gcd/lcm/max/min as binary left-associative functions, so
+                // `max(a, b, c)` folds to `(Max (Max a b) c)`. Match that AST shape.
+                if (op == Op::Gcd || op == Op::Lcm || op == Op::Max || op == Op::Min) {
+                    ExprPtr acc = args[0];
+                    for (size_t i = 1; i < args.size(); ++i) acc = mk(op, {acc, args[i]}, t.start, rp, result);
+                    return acc;
                 }
                 return mk(op, args, t.start, rp, result);
             }
@@ -1767,6 +1803,15 @@ std::string dump_expr(const Expr &e) {
         case Op::Arg: name="arg"; break; case Op::Conj: name="conj"; break; case Op::ComplexI: name="i"; break;
         case Op::RankedMin: name="rankedMin"; break; case Op::RankedMax: name="rankedMax"; break; case Op::If: name="if"; break;
         case Op::Boole: name="boole"; break; case Op::List: name="list"; break;
+        case Op::InverseGammaIncReg: name="invQ"; break; case Op::InverseGammaIncLowerReg: name="invP"; break;
+        case Op::InverseBetaIncReg: name="invI"; break; case Op::Root: name="root"; break;
+        case Op::JacobiSN: name="sn"; break; case Op::JacobiCN: name="cn"; break; case Op::JacobiDN: name="dn"; break;
+        case Op::JacobiNS: name="ns"; break; case Op::JacobiNC: name="nc"; break; case Op::JacobiND: name="nd"; break;
+        case Op::JacobiSC: name="sc"; break; case Op::JacobiSD: name="sd"; break; case Op::JacobiCS: name="cs"; break;
+        case Op::JacobiCD: name="cd"; break; case Op::JacobiDS: name="ds"; break; case Op::JacobiDC: name="dc"; break;
+        case Op::InverseJacobiCD: name="invCD"; break; case Op::InverseJacobiCN: name="invCN"; break;
+        case Op::InverseJacobiDN: name="invDN"; break; case Op::InverseJacobiSC: name="invSC"; break;
+        case Op::InverseJacobiSD: name="invSD"; break; case Op::InverseJacobiSN: name="invSN"; break;
         default: name="op"; break;
         }
         std::string s = "(" + name;

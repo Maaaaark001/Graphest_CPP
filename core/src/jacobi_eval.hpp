@@ -481,5 +481,237 @@ inline bool jacobi_eval(const Arb &u, const Arb &m, JacP p, JacP q, Arb &out, bo
     return any;
 }
 
+
+
+// ---------------------------------------------------------------------------
+// Inverse Jacobi elliptic functions (upstream graphest f4bab6d, DLMF 22.15(ii))
+//
+// pq(u, m) is inverted through u = R_F(cs², ds², ns²) (DLMF 19.25.31), as
+// upstream does; pq⁻¹ over a box is enclosed by evaluating the corner
+// function at the two corners at which the inverse attains its extrema.
+// ---------------------------------------------------------------------------
+
+struct InvDef { bool certain = false; bool possible = false; };
+
+struct Tern { bool t; bool p; };
+inline Tern tk_and(Tern a, Tern b) { return {a.t && b.t, a.p && b.p}; }
+inline Tern tk_or(Tern a, Tern b) { return {a.t || b.t, a.p || b.p}; }
+inline Tern tk_le(const Arb &x, double y) { double a, b; bounds_d(x.raw(), a, b); return {b <= y, a <= y}; }
+inline Tern tk_lt(const Arb &x, double y) { double a, b; bounds_d(x.raw(), a, b); return {b < y, a < y}; }
+inline Tern tk_ge(const Arb &x, double y) { double a, b; bounds_d(x.raw(), a, b); return {a >= y, b >= y}; }
+inline Tern tk_gt(const Arb &x, double y) { double a, b; bounds_d(x.raw(), a, b); return {a > y, b > y}; }
+
+inline Arb jabs(const Arb &x) { Arb r; arb_abs(r.raw(), x.raw()); return r; }
+inline Arb jsqr(const Arb &x) { Arb r; arb_sqr(r.raw(), x.raw(), PREC); return r; }
+inline Arb jadd(const Arb &a, const Arb &b) { Arb r; arb_add(r.raw(), a.raw(), b.raw(), PREC); return r; }
+inline Arb jsub(const Arb &a, const Arb &b) { Arb r; arb_sub(r.raw(), a.raw(), b.raw(), PREC); return r; }
+inline Arb jmul(const Arb &a, const Arb &b) { Arb r; arb_mul(r.raw(), a.raw(), b.raw(), PREC); return r; }
+inline Arb jdiv(const Arb &a, const Arb &b) { Arb r; arb_div(r.raw(), a.raw(), b.raw(), PREC); return r; }
+inline Arb jneg(const Arb &a) { Arb r; arb_neg(r.raw(), a.raw()); return r; }
+inline Arb junion(const Arb &a, const Arb &b) { Arb r; arb_union(r.raw(), a.raw(), b.raw(), PREC); return r; }
+inline Arb jmaxd(const Arb &a, double v) { Arb r; arb_max(r.raw(), a.raw(), Arb(v).raw(), PREC); return r; }
+inline Arb jadd_d(const Arb &a, double v) { return jadd(a, Arb(v)); }
+inline Arb jsub_d(const Arb &a, double v) { return jsub(a, Arb(v)); }
+inline Arb jmul_d(const Arb &a, double v) { return jmul(a, Arb(v)); }
+inline bool jempty(const Arb &a) { double l, h; bounds_d(a.raw(), l, h); return !(l <= h); }
+
+// Intersects a with [lo, hi]; returns false if the intersection is empty.
+inline bool intersect_iv(const Arb &a, double lo, double hi, Arb &out) {
+    double a1, a2;
+    bounds_d(a.raw(), a1, a2);
+    const double l = std::max(a1, lo);
+    const double h = std::min(a2, hi);
+    if (!(l <= h)) return false;
+    out = make_interval(l, h);
+    return true;
+}
+
+// Carlson symmetric integral R_F(cs², ds², ns²) of DLMF 19.25.31.
+inline Arb rf3(const Arb &a, const Arb &b, const Arb &c) {
+    acb_t aa, bb, cc, y;
+    acb_init(aa); acb_init(bb); acb_init(cc); acb_init(y);
+    acb_set_arb(aa, a.raw()); acb_set_arb(bb, b.raw()); acb_set_arb(cc, c.raw());
+    acb_elliptic_rf(y, aa, bb, cc, 0, PREC);
+    Arb r;
+    acb_get_real(r.raw(), y);
+    acb_clear(aa); acb_clear(bb); acb_clear(cc); acb_clear(y);
+    return r;
+}
+
+inline double diffd(double m, JacP r, JacP t) {
+    if (r == JacP::C && t == JacP::D) return m - 1.0;
+    if (r == JacP::C && t == JacP::N) return -1.0;
+    if (r == JacP::D && t == JacP::C) return 1.0 - m;
+    if (r == JacP::D && t == JacP::N) return -m;
+    if (r == JacP::N && t == JacP::C) return 1.0;
+    if (r == JacP::N && t == JacP::D) return m;
+    return 0.0;
+}
+
+// Enclosure of pq⁻¹ at the corner (x, m), or of its limit there if undefined.
+inline Arb inv_corner(double x, double m, JacP p, JacP q, double min_c, double min_d, double min_n) {
+    if (x < 0.0) {
+        // pq(2K - u, m) = -pq(u, m) for p != s.
+        const double pq_k = (q == JacP::D && m > 1.0) ? kInf : 0.0;
+        const Arb k = inv_corner(pq_k, m, p, q, min_c, min_d, min_n);
+        const Arb u = inv_corner(-x, m, p, q, min_c, min_d, min_n);
+        return jsub(jmul_d(k, 2.0), u);
+    }
+    const double pq_0 = (p == JacP::S) ? 0.0 : 1.0;
+    if (x == pq_0) return Arb(0.0);
+    if (!isfinite(m) && ((p == JacP::C && q == JacP::D) || (p == JacP::D && q == JacP::N))) return Arb(0.0);
+    const Arb X(x), M(m);
+    const Arb x2 = jsqr(X);
+    JacP tl = JacP::C;
+    Arb ts2;
+    if (p == JacP::S) {
+        tl = q;
+        ts2 = jdiv(Arb(1.0), x2);
+    } else {
+        const Arb qs2 = jdiv(Arb(diffd(m, p, q)), jsub(x2, Arb(1.0)));
+        if (x < 1.0) { tl = p; ts2 = jmul(x2, qs2); } else { tl = q; ts2 = qs2; }
+    }
+    const double mind[3] = {min_c, min_d, min_n};
+    const JacP rr[3] = {JacP::C, JacP::D, JacP::N};
+    Arb sq[3];
+    for (int i = 0; i < 3; ++i) {
+        const Arb rs2 = jadd(ts2, Arb(diffd(m, rr[i], tl)));
+        sq[i] = jmaxd(rs2, mind[i]);
+        double lo, hi; bounds_d(sq[i].raw(), lo, hi);
+        if (hi == kInf) return Arb(0.0);
+    }
+    Arb u = rf3(sq[0], sq[1], sq[2]);
+    double lo, hi; bounds_d(u.raw(), lo, hi);
+    if (!(hi >= 0.0)) return Arb(0.0);
+    return jmaxd(u, 0.0);
+}
+
+// Enclosure of pq⁻¹ over the box x × m on which pq⁻¹ is monotone in each
+// variable (increasing in x if inc_x, in m if inc_m).
+inline Arb inv_box(const Arb &x, const Arb &m, JacP p, JacP q, bool inc_x, bool inc_m) {
+    double xa, xb, ma, mb;
+    bounds_d(x.raw(), xa, xb);
+    bounds_d(m.raw(), ma, mb);
+    const double x_lo = inc_x ? xa : xb;
+    const double x_hi = inc_x ? xb : xa;
+    const double m_lo = inc_m ? ma : mb;
+    const double m_hi = inc_m ? mb : ma;
+    double min_ds2 = 0.0;
+    if (p == JacP::D) { const double s = std::max(xa, 0.0); min_ds2 = s * s; }
+    const double min_c = std::max(ma - 1.0, 0.0);
+    const double min_d = std::max(1.0 - mb, min_ds2);
+    const double min_n = std::max(ma, 1.0);
+    const Arb y_lo = inv_corner(x_lo, m_lo, p, q, min_c, min_d, min_n);
+    const Arb y_hi = (x_hi == x_lo && m_hi == m_lo) ? y_lo : inv_corner(x_hi, m_hi, p, q, min_c, min_d, min_n);
+    double a, b, c, d;
+    bounds_d(y_lo.raw(), a, b);
+    bounds_d(y_hi.raw(), c, d);
+    return make_interval(a, d);
+}
+
+// Enclosure of f over x, where f is odd and f(-x) = -f(x) for x >= 0.
+template <class F>
+inline Arb odd_from_nonneg(const Arb &x, F f) {
+    double a, b; bounds_d(x.raw(), a, b);
+    if (a >= 0.0) return f(x);
+    if (b <= 0.0) return jneg(f(jneg(x)));
+    const Arb neg = jneg(f(make_interval(0.0, -a)));
+    const Arb pos = f(make_interval(0.0, b));
+    return junion(neg, pos);
+}
+
+// Whether pq⁻¹ is defined on the whole box (certain) and anywhere on it
+// (possible), from the domain predicates of upstream graphest.
+inline InvDef inv_domain(const Arb &x, const Arb &m, JacP p, JacP q) {
+    const Arb ax = jabs(x);
+    Tern ok{false, false};
+    switch (p) {
+    case JacP::C:
+        if (q == JacP::D) {
+            ok = tk_or(tk_and(tk_le(ax, 1.0), tk_lt(m, 1.0)),
+                       tk_and(tk_ge(ax, 1.0), tk_gt(m, 1.0)));
+        } else if (q == JacP::N) {
+            const Arb v = jmul(m, jsub(Arb(1.0), jsqr(x)));
+            ok = tk_and(tk_le(ax, 1.0),
+                        tk_or(tk_lt(m, 1.0), tk_and(tk_gt(x, 0.0), tk_le(v, 1.0))));
+        }
+        break;
+    case JacP::D: {
+        const Arb t = jadd(jsqr(x), m);
+        ok = tk_or(tk_and(tk_and(tk_lt(m, 0.0), tk_ge(x, 1.0)), tk_le(t, 1.0)),
+                   tk_and(tk_and(tk_gt(m, 0.0), tk_le(ax, 1.0)),
+                          tk_or(tk_and(tk_gt(x, 0.0), tk_ge(t, 1.0)), tk_gt(m, 1.0))));
+        break;
+    }
+    case JacP::S:
+        if (q == JacP::C) {
+            ok = tk_le(jmul(jsub(m, Arb(1.0)), jsqr(x)), 1.0);
+        } else if (q == JacP::D) {
+            ok = tk_le(jmul(jsub(Arb(1.0), m), jsqr(x)), 1.0);
+        } else {
+            ok = tk_or(tk_and(tk_lt(ax, 1.0), tk_le(jmul(m, jsqr(x)), 1.0)),
+                       tk_and(tk_le(ax, 1.0), tk_lt(m, 1.0)));
+        }
+        break;
+    default:
+        break;
+    }
+    return InvDef{ok.t, ok.p};
+}
+
+// Enclosure of pq⁻¹ over x × m; returns false if the box lies outside the
+// domain of pq⁻¹ (the result is then empty).
+inline bool inv_eval(const Arb &x, const Arb &m, JacP p, JacP q, Arb &out) {
+    Arb y;
+    bool any = false;
+    auto add = [&](const Arb &v) {
+        if (jempty(v)) return;
+        y = any ? junion(y, v) : v;
+        any = true;
+    };
+    Arb part;
+    auto part_of = [&](const Arb &v, double lo, double hi) { return intersect_iv(v, lo, hi, part); };
+    double ma, mb;
+    bounds_d(m.raw(), ma, mb);
+    switch (p) {
+    case JacP::C:
+        if (q == JacP::D) {
+            Arb mm;
+            if (ma < 1.0 && part_of(x, -1.0, 1.0) && intersect_iv(m, -kInf, 1.0, mm)) {
+                add(inv_box(part, mm, JacP::C, JacP::D, false, true));
+            }
+            if (mb > 1.0 && intersect_iv(m, 1.0, kInf, mm)) {
+                if (part_of(x, -kInf, -1.0)) add(inv_box(part, mm, JacP::C, JacP::D, true, false));
+                if (part_of(x, 1.0, kInf)) add(inv_box(part, mm, JacP::C, JacP::D, true, false));
+            }
+        } else if (q == JacP::N) {
+            const double x_min = (ma < 1.0) ? -1.0 : 0.0;
+            if (part_of(x, x_min, 1.0)) add(inv_box(part, m, JacP::C, JacP::N, false, true));
+        }
+        break;
+    case JacP::D: {
+        Arb mm;
+        if (ma < 0.0 && intersect_iv(m, -kInf, 0.0, mm) && part_of(x, 1.0, kInf)) {
+            add(inv_box(part, mm, JacP::D, JacP::N, true, true));
+        }
+        if (mb > 0.0 && intersect_iv(m, 0.0, kInf, mm)) {
+            const double x_min = (mb > 1.0) ? -1.0 : 0.0;
+            if (part_of(x, x_min, 1.0)) add(inv_box(part, mm, JacP::D, JacP::N, false, false));
+        }
+        break;
+    }
+    case JacP::S: {
+        const bool inc_m = (q != JacP::D);
+        add(odd_from_nonneg(x, [&](const Arb &xx) { return inv_box(xx, m, JacP::S, q, true, inc_m); }));
+        break;
+    }
+    default:
+        break;
+    }
+    if (!any) { out = Arb(); return false; }
+    out = y;
+    return true;
+}
+
 } // namespace jacobi_detail
 } // namespace gp

@@ -13,8 +13,8 @@
 using namespace gp;
 
 namespace {
-constexpr const char *kVersion = "0.4.0";
-constexpr const char *kUpstreamCommit = "33a261e9c625de031e40a12fdfd2ba54ebd8f4a0";
+constexpr const char *kVersion = "0.5.0";
+constexpr const char *kUpstreamCommit = "f4bab6dc264cbf096ae747fce4509a9994104be1";
 constexpr const char *kUpstreamVersion = "2.5.0";
 
 char *dup_cstr(const std::string &s) {

@@ -2,12 +2,12 @@
   "schema": 1,
   "repository": "https://github.com/unageek/graphest.git",
   "branch": "main",
-  "commit": "33a261e9c625de031e40a12fdfd2ba54ebd8f4a0",
+  "commit": "f4bab6dc264cbf096ae747fce4509a9994104be1",
   "version": "2.5.0",
-  "core_version": "0.4.0",
-  "archive": "upstream/graphest-33a261e9-full.zip",
-  "archive_bytes": 6424630,
-  "archive_sha256": "88c738fc1935b91b1c1c8ad0715d4ecb44f9fb1caef1e5b4f5ad1f5b2d603816",
+  "core_version": "0.5.0",
+  "archive": "upstream/f4bab6d.zip",
+  "archive_bytes": 6434155,
+  "archive_sha256": "9a13ab087e18fd78d83fa3e20313ef3b3989d0be675e3f07b2d0a15a957d053b",
   "recorded_at": "2026-12-26",
   "notes": "Upstream snapshot used for the C++ core port. Update this file together with core/src/api.cpp constants after reviewing a new upstream revision."
 }

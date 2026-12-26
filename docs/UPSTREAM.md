@@ -6,10 +6,10 @@
 |---|---|
 | 上游仓库 | https://github.com/unageek/graphest.git |
 | 分支 | `main` |
-| 上游 commit | `33a261e9c625de031e40a12fdfd2ba54ebd8f4a0` |
+| 上游 commit | `f4bab6dc264cbf096ae747fce4509a9994104be1` |
 | 上游版本 | `2.5.0` |
-| 本地快照 | `upstream/graphest-33a261e9-full.zip` (6,424,630 bytes, sha256 `88c738fc1935b91b1c1c8ad0715d4ecb44f9fb1caef1e5b4f5ad1f5b2d603816`) |
-| 本移植版本 | `0.4.0` |
+| 本地快照 | `upstream/f4bab6d.zip` (6,434,155 bytes, sha256 `9a13ab087e18fd78d83fa3e20313ef3b3989d0be675e3f07b2d0a15a957d053b`) |
+| 本移植版本 | `0.5.0` |
 | 锁文件 | `upstream.lock.json` |
 | 内核常量 | `core/src/api.cpp` 中的 `kUpstreamCommit`/`kUpstreamVersion` |
 | 运行时接口 | `GET /api/health` 返回 `upstream`（短哈希）及 `upstream_commit`/`upstream_version` |
@@ -68,6 +68,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
+| 2026-12-26 | `f4bab6d` | 2.5.0 | 0.5.0 | 同步上游 `f4bab6d`：新增 12 个逆 Jacobi 椭圆函数 `cd⁻¹ cn⁻¹ dn⁻¹ sc⁻¹ sd⁻¹ sn⁻¹` 与倒数形式 `dc⁻¹ nc⁻¹ nd⁻¹ cs⁻¹ ds⁻¹ ns⁻¹`（`Def::binary_of_recip`，解析期改写为 `pq⁻¹(1/x, m)`），定义域谓词与单调性来自上游 `arb_interval_set_ops/jacobi.rs`，数值结果与上游单测参考值一致；同时合入上游 2.5.0 全部内容。 |
 | 2026-12-26 | `33a261e9...` | 2.5.0 | 0.4.0 | 同步上游 2.5.0：新增逆正则化不完全伽马 `Q⁻¹/P⁻¹`、逆不完全贝塔 `I⁻¹`、双参数 `W(b, x)`、`E(φ,m)`/`F(φ,m)`/`Γ(a,x)` 重载、完整 11 个 Jacobi 椭圆函数（arc-length 振幅 + 定义域校验）、`ψ`/`erfi`；Unicode 上标指数 `x²`/`x⁻¹`、`∞`、`π/γ/ψ/Γ` 等别名与隐式乘法；全部 48 条上游 Examples.md 回归通过。 |
 | 2026-12-20 | `03e878aa...` | 2.3.1 | 0.3.0 | 上游 Examples.md 48 条全量回归（全部解析、96×96 无超时）、上游函数表/重载/别名与复数 Acb 求值、自由参数 ∃t/m/n（复数参数方程归一化、整数格点枚举、t 显式消元/采样）、自适应像素细分预算、行内表达式编辑与重新勾选立即渲染、网格/坐标轴开关修复、超时部分结果提示、一键启动脚本、服务端 keep-alive/超时日志静默与请求体排空、30 个 Python 测试 + 扩展 UI 冒烟测试。 |
 | 2026-12-20 | `03e878aa...` | 2.3.1 | 0.2.0 | 多线程渲染（1..32）、导出对话框（尺寸/范围/SSAA/线程/背景/网格轴）、预览范围面板、删除修复、客户端断开静默、极坐标半平面守卫、定义域/区间边界修复、25 个 Python 测试 + 扩展 UI 冒烟测试。 |
