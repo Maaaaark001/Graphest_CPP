@@ -21,12 +21,24 @@
 | `relation.rs`, `parse.rs`, `visit.rs` | `expr.hpp`, `parser.cpp` | 关系语言、Unicode 运算符、隐式乘法、上游完整函数表与别名、复数归一化（`exp(i r)`、`Re/Im/Conj` 展开）、隐式/显式/参数/极坐标归一化、`t=E(x,y)` 消元与自由参数范围推断、hash-cons。 |
 | `interval_set.rs`, `arb_interval_set_ops.rs`, `arb.rs` | `arb_util.hpp`, `eval.cpp` | 本项目没有逐行移植 interval-set/静态项缓存，而是用 AST 区间求值 + 定义域标记 + Acb 复数求值 + 求值缓存 + 四叉树细分；这是可靠性和性能差异的主要来源。 |
 | `graph/implicit.rs`, `graph/explicit.rs` | `render.cpp` (`ImplicitRenderer`) | 四叉树可靠分类 + 中心/四角采样 + IVT + 自适应二次细分；显式关系共用隐式路径并带极点快速判定；多线程按水平条带拆分；自由 `t/m/n` 通过采样/整数枚举合并掩码。 |
-| `graph/parametric.rs` | `render.cpp` (`ParametricRenderer`) | 128 个 t 分块 + 递归细分，允许边界最多 4 像素覆盖；分块可分配到多个线程。 |
+| `graph/parametric.rs`, `block.rs`, `param_range.rs` | `render.cpp` (`ParametricRenderer`) | 与上游一致的 `(m, n, t)` 块细分：先整数参数 `m`→`n` 再实数 `t`，整数细分点用 `subdivision_point`（四舍五入、远离零），宽度为 1 的整数区间丢弃，单像素且谓词确定时整块标 True；自由整数参数 `m/n` 的整数域由关系的比较合取项推断（`param_range.rs` 的完整周期性分析仍未移植，无界参数靠超时收敛）。 |
 | CLI / PNG 输出 / 图像合成 | `api.cpp`, `render.cpp`, `main.cpp` | C ABI + RGBA-alpha PNG（透明底、alpha 覆盖率）+ 统计 JSON。 |
 | Electron 前端 (`src/`, `fonts/`) | `web/` + `backend/server.py` | 零构建 Web UI + 本地 Python HTTP 服务器，无 Electron/WebView/npm 依赖；含预览范围面板与导出对话框。 |
 | 示例与文档 | `backend/examples.json`, `tests/data/examples_md.json`, `scripts/extract_examples_md.py`, `docs/`, `README.md` | 26 个可渲染示例；上游 Examples.md 全量 48 条回归快照；API/架构/限制说明；`start.bat`/`start.sh` 一键启动。 |
 
 本项目保留了上游的 MIT 许可证与归属声明，详见 `LICENSE`、`THIRD_PARTY_NOTICES.md`。
+
+## 与上游 Rust 渲染器的像素对等（parity）
+
+`scripts/parity.py` 用上游 `rust/tests/graph_tests/*.rs` 的 282 个用例（表达式 + 参数 + 参考 PNG）逐个渲染本项目的 PNG 并逐像素比较：
+
+```bash
+python scripts/parity.py                      # 全量
+python scripts/parity.py --file pad --diff-dir build/parity_diff
+python scripts/parity.py --id t_159a7516... --diff-dir build/parity_diff
+```
+
+最近一次全量结果（2026-12-27，`f4bab6d` 参考图）：282 个用例全部渲染成功，30 个逐像素一致，0 失败，平均像素匹配 96.356%。分类：`constant` 3/3、`dilate` 7/7、`pen_size` 4/4、`pad` 4/4、`ssaa` 6/8 完全一致；`explicit` 99.7%、`parametric` 99.7%、`polar` 99.8%、`examples` 96.7%、`implicit` 95.6%、`functions` 93.9%。剩余差异集中在 `functions.rs` 的特函数（尤其不完全椭圆积分 `Π` 在 `n > 1`、`E(φ, m)`/`F(φ, m)` 的边界）与浮点边界像素的判定时机。
 
 ## 跟踪命令
 
@@ -56,7 +68,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 1. 运行 `check`。若返回 2，记录远端 commit；用 `download --commit <sha>` 取得归档并校验 sha256。
 2. 解压新归档到 `upstream/graphest-<sha>/`，对比 `relation/parse/visit/interval_set/arb_interval_set_ops/graph` 与 `Examples.md` 的变更（`git diff` 或上游 release notes）。
 3. 按变更类型移植：
-   - 关系语法/函数：更新 `core/src/parser.cpp` 函数表和 `eval.cpp`；上游 `Examples.md` 更新后运行 `python scripts/extract_examples_md.py` 刷新 `tests/data/examples_md.json` 并补测试用例。当前已知未移植：Tupper interval-set/静态项缓存；非负常数上的弱除法（weak decoration）、Lerch 超越函数与 Rh 函数、上游 TS 渲染器的 `JacobiDerivative`/`JacobiEpsilon` 语法着色与 `reduce_fraction_terms` 化简、前端 `Precision` 边界精度/刻度标签格式化与 `relations.ts` 的内联视口居中；其余隐式自由参数 `t/m/n` 已支持（`t` 采样近似、`m/n` 枚举推断整数域、`t=E` 精确消元）。
+   - 关系语法/函数：更新 `core/src/parser.cpp` 函数表和 `eval.cpp`；上游 `Examples.md` 更新后运行 `python scripts/extract_examples_md.py` 刷新 `tests/data/examples_md.json` 并补测试用例。当前已知未移植：Tupper interval-set/静态项缓存；非负常数上的弱除法（weak decoration）、Lerch 超越函数与 Rh 函数、上游 TS 渲染器的 `JacobiDerivative`/`JacobiEpsilon` 语法着色与 `reduce_fraction_terms` 化简、前端 `Precision` 边界精度/刻度标签格式化与 `relations.ts` 的内联视口居中；`param_range.rs` 的周期/准周期分析（自由整数参数 `m/n` 只做比较项区间推断）；不完全椭圆积分 `Π(n, m, φ)` 在 `n > 1` 时未使用上游的 `elliptic_pi_reduced`/`elliptic_pi_decomposed` 分解。
    - 可靠算法/定义域/采样策略：更新 `render.cpp`、`eval.cpp`、`arb_util.hpp`；重点回归 `y = sqrt(x)`、`y = log(x)`、`y = 1/x`、`y = tan(x)`、`r = 1 + cos(theta)`、`x = t - sin(t) && y = 1 - cos(t)`、`y = if(x < 0, x^2, sin(3x))`。
    - 前端体验/示例：同步 `web/`、`backend/examples.json`。
 4. 更新 `core/src/api.cpp` 的 `kUpstreamCommit` 与 `kUpstreamVersion`，重建内核。
@@ -68,6 +80,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
+| 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 像素对等推进：修复 `pad_top`/`pad_bottom` 方向（`pad.rs` 4/4 完全一致）；解析器接受自由整数参数 `m`/`n` 并按 `block.rs` 的 `(m,n,t)` 细分渲染；`Π(2, x)` 的 `acb_elliptic_pi` 在 `n > 1` 时无界递归导致栈溢出，改为 DLMF 19.6.5 的 `Π(n,m) = K(m) − Π(m/n,m)`。282 个上游参考图中 282 个渲染成功、30 个逐像素一致、0 失败，平均 96.356%。 |
 | 2026-12-26 | `f4bab6d` | 2.5.0 | 0.5.0 | 同步上游 `f4bab6d`：新增 12 个逆 Jacobi 椭圆函数 `cd⁻¹ cn⁻¹ dn⁻¹ sc⁻¹ sd⁻¹ sn⁻¹` 与倒数形式 `dc⁻¹ nc⁻¹ nd⁻¹ cs⁻¹ ds⁻¹ ns⁻¹`（`Def::binary_of_recip`，解析期改写为 `pq⁻¹(1/x, m)`），定义域谓词与单调性来自上游 `arb_interval_set_ops/jacobi.rs`，数值结果与上游单测参考值一致；同时合入上游 2.5.0 全部内容。 |
 | 2026-12-26 | `33a261e9...` | 2.5.0 | 0.4.0 | 同步上游 2.5.0：新增逆正则化不完全伽马 `Q⁻¹/P⁻¹`、逆不完全贝塔 `I⁻¹`、双参数 `W(b, x)`、`E(φ,m)`/`F(φ,m)`/`Γ(a,x)` 重载、完整 11 个 Jacobi 椭圆函数（arc-length 振幅 + 定义域校验）、`ψ`/`erfi`；Unicode 上标指数 `x²`/`x⁻¹`、`∞`、`π/γ/ψ/Γ` 等别名与隐式乘法；全部 48 条上游 Examples.md 回归通过。 |
 | 2026-12-20 | `03e878aa...` | 2.3.1 | 0.3.0 | 上游 Examples.md 48 条全量回归（全部解析、96×96 无超时）、上游函数表/重载/别名与复数 Acb 求值、自由参数 ∃t/m/n（复数参数方程归一化、整数格点枚举、t 显式消元/采样）、自适应像素细分预算、行内表达式编辑与重新勾选立即渲染、网格/坐标轴开关修复、超时部分结果提示、一键启动脚本、服务端 keep-alive/超时日志静默与请求体排空、30 个 Python 测试 + 扩展 UI 冒烟测试。 |
