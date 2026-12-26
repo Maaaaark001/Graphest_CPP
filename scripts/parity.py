@@ -68,6 +68,25 @@ def run_one(case: dict, out_dir: Path, timeout_ms: int, threads: int) -> dict:
     }
 
 
+def _write_diff(case: dict, ours_path: Path, diff_dir: Path) -> None:
+    """Save a side-by-side comparison: reference | ours | diff heat."""
+    diff_dir.mkdir(parents=True, exist_ok=True)
+    ours = Image.open(ours_path).convert("RGB")
+    ref = Image.open(ROOT / case["reference"]).convert("RGB")
+    w, h = ref.size
+    scale = max(1, min(4, 512 // max(w, 1)))
+    if scale > 1:
+        ours = ours.resize((w * scale, h * scale), Image.NEAREST)
+        ref = ref.resize((w * scale, h * scale), Image.NEAREST)
+    w, h = ref.size
+    diff = ImageChops.difference(ours, ref).convert("L")
+    panel = Image.new("RGB", (w * 3 + 8, h), (255, 0, 255))
+    panel.paste(ref, (0, 0))
+    panel.paste(ours, (w + 4, 0))
+    panel.paste(diff.convert("RGB"), (w * 2 + 8, 0))
+    panel.save(diff_dir / (case["id"] + "_diff.png"))
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -75,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         pass
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default=None, help="only cases from this graph_tests source file")
+    ap.add_argument("--id", default=None, help="comma-separated case ids or id prefixes")
+    ap.add_argument("--diff-dir", type=Path, default=None, help="write a diff image for non-exact cases")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--timeout", type=int, default=10000)
     ap.add_argument("--threads", type=int, default=4)
@@ -86,6 +107,9 @@ def main(argv: list[str] | None = None) -> int:
     cases = data["cases"]
     if args.file:
         cases = [c for c in cases if c["file"].startswith(args.file)]
+    if args.id:
+        want = [s.strip() for s in args.id.split(",") if s.strip()]
+        cases = [c for c in cases if any(c["id"].startswith(w) or w in c["expr"] for w in want)]
     if args.limit:
         cases = cases[: args.limit]
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -95,6 +119,8 @@ def main(argv: list[str] | None = None) -> int:
         r = run_one(case, args.out_dir, args.timeout, args.threads)
         results.append(r)
         if r["status"] == "ok":
+            if args.diff_dir and not r["exact"]:
+                _write_diff(case, args.out_dir / (case["id"] + ".png"), args.diff_dir)
             flag = "EXACT" if r["exact"] else f"{r['match'] * 100:.2f}%"
             print(f"[{i}/{len(cases)}] {r['id']} {case['expr'][:40]!r} {flag} bad={r['bad']} {r['dt']:.2f}s", flush=True)
         else:

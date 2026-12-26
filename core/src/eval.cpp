@@ -25,6 +25,71 @@ IVal none_val() { IVal v; v.def = DEF_NONE; return v; }
 IVal partial_entire() { IVal v; v.a = Arb::entire(); v.def = DEF_PARTIAL; return v; }
 IVal make_val(Arb a, Def d) { IVal v; v.a = std::move(a); v.def = d; return v; }
 
+// ---- real-domain helpers ---------------------------------------------------
+// Restricts `x` to the closed real interval [lo, hi]. Returns false when the
+// argument lies entirely outside the domain (the function has no real value
+// anywhere on it, so the relation is definitely false); otherwise stores the
+// (possibly clipped) argument in `out`, marked partial when clipping happened
+// so that a box straddling the domain boundary stays uncertain.
+inline bool clip_to_domain(const IVal &x, double lo, double hi, IVal &out) {
+    double a, b; bounds_d(x.a.raw(), a, b);
+    if (b < lo || a > hi) return false;
+    if (a < lo || b > hi) {
+        out = make_val(make_interval(std::max(a, lo), std::min(b, hi)), DEF_PARTIAL);
+        return true;
+    }
+    out = x;
+    return true;
+}
+
+// Same as clip_to_domain but with an open lower bound (x > lo), used for
+// functions whose domain excludes the endpoint (e.g. K_n and Y_n at x = 0).
+inline bool clip_to_domain_gt(const IVal &x, double lo, double hi, IVal &out) {
+    double a, b; bounds_d(x.a.raw(), a, b);
+    if (b <= lo || a > hi) return false;
+    if (a <= lo || b > hi) {
+        out = make_val(make_interval(lo, std::min(b, hi)), DEF_PARTIAL);
+        return true;
+    }
+    out = x;
+    return true;
+}
+
+constexpr double PI_2_RD = 1.5707963267948966; // pi/2, rounded down.
+
+// Domain of the incomplete elliptic integrals, following upstream
+// arb_interval_set_ops/elliptic.rs (elliptic_inc_point_domain). Returns
+// 2 = certainly defined, 1 = uncertain, 0 = certainly undefined.
+// kind: 0 = F, 1 = E, 2 = Pi. phi must be >= 0.
+static int elliptic_inc_point_domain(double phi, double m, int kind, double n) {
+    if (kind == 2 && n == 1.0 && phi > PI_2_RD) return 0;
+    if (m < 1.0 || phi == 0.0) return 2;
+    if (m == 1.0) return (kind == 1 || phi <= PI_2_RD) ? 2 : 0;
+    if (phi > PI_2_RD || std::isinf(m)) return 0;
+    double s = std::sin(phi);
+    double t = m * s * s;
+    return t <= 1.0 ? 2 : 0;
+}
+
+// True if [p_lo, p_hi] (subset of [0, +inf)) may contain a pole of the integrand of
+// Pi(n, phi, m) with n > 1, i.e. a point where sin^2(theta) = 1/n.
+static bool pi_may_contain_pole(const IVal &n, double p_lo, double p_hi) {
+    if (p_hi - p_lo >= PI_D || p_hi > 1e15) return true;
+    double nlo, nhi; bounds_d(n.a.raw(), nlo, nhi);
+    double th_lo = std::asin(1.0 / std::sqrt(nhi));
+    double th_hi = std::asin(1.0 / std::sqrt(nlo));
+    double k0 = std::floor(p_lo / PI_D) - 1.0;
+    for (int j = 0; j < 3; ++j) {
+        double k = k0 + j;
+        if (k < 0.0) continue;
+        double a1 = k * PI_D + th_lo, a2 = k * PI_D + th_hi;
+        double b1 = (k + 1.0) * PI_D - th_hi, b2 = (k + 1.0) * PI_D - th_lo;
+        if (a2 >= p_lo && a1 <= p_hi) return true;
+        if (b2 >= p_lo && b1 <= p_hi) return true;
+    }
+    return false;
+}
+
 // Minimal RAII wrapper for FLINT's complex ball type (acb).
 struct Acb {
     acb_t v;
@@ -698,8 +763,8 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
     case Op::Erf: return apply_arb_unary(arg(0), arb_hypgeom_erf);
     case Op::Erfc: return apply_arb_unary(arg(0), arb_hypgeom_erfc);
     case Op::Erfi: return apply_arb_unary(arg(0), arb_hypgeom_erfi);
-    case Op::ErfInv: return apply_arb_unary(arg(0), arb_hypgeom_erfinv);
-    case Op::ErfcInv: return apply_arb_unary(arg(0), arb_hypgeom_erfcinv);
+    case Op::ErfInv: { IVal x = arg(0); if (x.def == DEF_NONE) return none_val(); IVal c; if (!clip_to_domain(x, -1.0, 1.0, c)) return none_val(); return apply_arb_unary(c, arb_hypgeom_erfinv); }
+    case Op::ErfcInv: { IVal x = arg(0); if (x.def == DEF_NONE) return none_val(); IVal c; if (!clip_to_domain(x, 0.0, 2.0, c)) return none_val(); return apply_arb_unary(c, arb_hypgeom_erfcinv); }
     case Op::Gamma: {
         IVal x = arg(0);
         if (e.args.size() == 2) {
@@ -755,21 +820,25 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
         // Beta(x, a, b) / I_x(a, b); FLINT takes (a, b, x).
         IVal x = arg(0), a = arg(1), b = arg(2);
         if (x.def == DEF_NONE || a.def == DEF_NONE || b.def == DEF_NONE) return none_val();
+        // Real domain of the incomplete beta function: x in [0, 1].
+        IVal xc; if (!clip_to_domain(x, 0.0, 1.0, xc)) return none_val();
         if (has_nonpositive_integer_pole(a.a)) return partial_entire();
         Arb r;
-        arb_hypgeom_beta_lower(r.raw(), a.a.raw(), b.a.raw(), x.a.raw(), e.op == Op::BetaIncReg ? 1 : 0, PREC);
+        arb_hypgeom_beta_lower(r.raw(), a.a.raw(), b.a.raw(), xc.a.raw(), e.op == Op::BetaIncReg ? 1 : 0, PREC);
         if (!arb_valid(r.raw())) return partial_entire();
-        return make_val(std::move(r), min_def(x.def, min_def(a.def, b.def)));
+        return make_val(std::move(r), min_def(xc.def, min_def(a.def, b.def)));
     }
     case Op::GammaInc: case Op::GammaIncLower: case Op::GammaIncReg: case Op::GammaIncLowerReg: {
         IVal s = arg(0), z = arg(1);
         if (s.def == DEF_NONE || z.def == DEF_NONE) return none_val();
+        // Real domain: z >= 0 (the incomplete gamma has a branch cut on z < 0).
+        IVal zc; if (!clip_to_domain(z, 0.0, INFINITY, zc)) return none_val();
         if (has_nonpositive_integer_pole(s.a)) return partial_entire();
         Arb r;
-        if (e.op == Op::GammaInc || e.op == Op::GammaIncReg) arb_hypgeom_gamma_upper(r.raw(), s.a.raw(), z.a.raw(), e.op == Op::GammaIncReg ? 1 : 0, PREC);
-        else arb_hypgeom_gamma_lower(r.raw(), s.a.raw(), z.a.raw(), e.op == Op::GammaIncLowerReg ? 1 : 0, PREC);
+        if (e.op == Op::GammaInc || e.op == Op::GammaIncReg) arb_hypgeom_gamma_upper(r.raw(), s.a.raw(), zc.a.raw(), e.op == Op::GammaIncReg ? 1 : 0, PREC);
+        else arb_hypgeom_gamma_lower(r.raw(), s.a.raw(), zc.a.raw(), e.op == Op::GammaIncLowerReg ? 1 : 0, PREC);
         if (!arb_valid(r.raw())) return partial_entire();
-        return make_val(std::move(r), min_def(s.def, z.def));
+        return make_val(std::move(r), min_def(s.def, zc.def));
     }
     case Op::InverseGammaIncReg: case Op::InverseGammaIncLowerReg: {
         // Q^-1(a, y) and P^-1(a, y): the argument order matches the upstream
@@ -857,15 +926,29 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
     case Op::BesselJ: case Op::BesselY: case Op::BesselI: case Op::BesselK: {
         IVal nu = arg(0), z = arg(1);
         if (nu.def == DEF_NONE || z.def == DEF_NONE) return none_val();
+        // Real domain, following upstream arb_interval_set_ops/bessel.rs:
+        //   J/I: integer order accepts every x; half-integer order needs
+        //        x >= 0 when n > 0 and x > 0 when n < 0.
+        //   Y:   x > 0, except non-integer negative order which needs x >= 0.
+        //   K:   x > 0.
+        double nlo = 0.0, nhi = 0.0; bounds_d(nu.a.raw(), nlo, nhi);
+        long nu_i = 0; bool int_order = is_exact_si(nu.a.raw(), nu_i);
+        bool need_ge0 = false, need_gt0 = false;
+        if (e.op == Op::BesselK) need_gt0 = true;
+        else if (e.op == Op::BesselY) { if (nlo < 0.0 && !int_order) need_ge0 = true; else need_gt0 = true; }
+        else if (!int_order) { if (nhi < 0.0) need_gt0 = true; else need_ge0 = true; }
+        IVal zc = z;
+        if (need_gt0) { if (!clip_to_domain_gt(z, 0.0, INFINITY, zc)) return none_val(); }
+        else if (need_ge0) { if (!clip_to_domain(z, 0.0, INFINITY, zc)) return none_val(); }
         Arb r;
         switch (e.op) {
-        case Op::BesselJ: arb_hypgeom_bessel_j(r.raw(), nu.a.raw(), z.a.raw(), PREC); break;
-        case Op::BesselY: arb_hypgeom_bessel_y(r.raw(), nu.a.raw(), z.a.raw(), PREC); break;
-        case Op::BesselI: arb_hypgeom_bessel_i(r.raw(), nu.a.raw(), z.a.raw(), PREC); break;
-        default: arb_hypgeom_bessel_k(r.raw(), nu.a.raw(), z.a.raw(), PREC); break;
+        case Op::BesselJ: arb_hypgeom_bessel_j(r.raw(), nu.a.raw(), zc.a.raw(), PREC); break;
+        case Op::BesselY: arb_hypgeom_bessel_y(r.raw(), nu.a.raw(), zc.a.raw(), PREC); break;
+        case Op::BesselI: arb_hypgeom_bessel_i(r.raw(), nu.a.raw(), zc.a.raw(), PREC); break;
+        default: arb_hypgeom_bessel_k(r.raw(), nu.a.raw(), zc.a.raw(), PREC); break;
         }
         if (!arb_valid(r.raw())) return partial_entire();
-        return make_val(std::move(r), min_def(nu.def, z.def));
+        return make_val(std::move(r), min_def(nu.def, zc.def));
     }
     case Op::AiryAi: case Op::AiryAiP: case Op::AiryBi: case Op::AiryBiP: {
         IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
@@ -889,38 +972,74 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
     }
     case Op::EllipticF: case Op::EllipticEInc: case Op::EllipticPiInc: {
         // F(phi,m), E(phi,m), Pi(n,phi,m); times_pi = 0 (arguments in radians).
+        // Domain semantics follow upstream arb_interval_set_ops/elliptic.rs:
+        //   m < 1: always defined; m == 1: E everywhere, F/Pi for |phi| <= pi/2;
+        //   m > 1: defined for |phi| <= pi/2 with m sin^2(phi) <= 1.
+        // For n > 1 the real part of the acb result is the Cauchy principal value.
         IVal n, phi, m;
         if (e.op == Op::EllipticPiInc) { n = arg(0); phi = arg(1); m = arg(2); }
         else { phi = arg(0); m = arg(1); }
         if (phi.def == DEF_NONE || m.def == DEF_NONE || (e.op == Op::EllipticPiInc && n.def == DEF_NONE)) return none_val();
+        int kind = (e.op == Op::EllipticF) ? 0 : (e.op == Op::EllipticEInc ? 1 : 2);
+        double plo, phi_hi, mlo, mhi, nlo = 0.0, nhi = 0.0;
+        bounds_d(phi.a.raw(), plo, phi_hi); bounds_d(m.a.raw(), mlo, mhi);
+        if (kind == 2) bounds_d(n.a.raw(), nlo, nhi);
+        double p_lo = (plo >= 0.0) ? plo : (phi_hi <= 0.0 ? -phi_hi : 0.0);
+        double p_hi = std::max(std::fabs(plo), std::fabs(phi_hi));
+        bool no_poles = true;
+        if (kind == 2) {
+            if (nhi < 1.0) no_poles = true;
+            else if (nlo == 1.0 && nhi == 1.0) no_poles = true;
+            else if (nlo > 1.0) no_poles = !pi_may_contain_pole(n, p_lo, p_hi);
+            else no_poles = false;   // n contains 1 -> divergent
+        }
+        int cert = elliptic_inc_point_domain(p_hi, mhi, kind, nhi);
+        int poss = elliptic_inc_point_domain(p_lo, mlo, kind, nlo);
+        bool certainly = no_poles && cert == 2;
+        bool possibly = poss != 0;
+        if (!possibly) return none_val();
+        Def d = min_def(phi.def, m.def);
+        if (kind == 2) d = min_def(d, n.def);
+        if (!certainly) d = DEF_PARTIAL;
         Acb cn, cphi, cm, out;
         acb_set_arb(cphi.raw(), phi.a.raw()); acb_set_arb(cm.raw(), m.a.raw());
-        if (e.op == Op::EllipticPiInc) acb_set_arb(cn.raw(), n.a.raw());
-        if (e.op == Op::EllipticF) acb_elliptic_f(out.raw(), cphi.raw(), cm.raw(), 0, PREC);
-        else if (e.op == Op::EllipticEInc) acb_elliptic_e_inc(out.raw(), cphi.raw(), cm.raw(), 0, PREC);
+        if (kind == 2) acb_set_arb(cn.raw(), n.a.raw());
+        if (kind == 0) acb_elliptic_f(out.raw(), cphi.raw(), cm.raw(), 0, PREC);
+        else if (kind == 1) acb_elliptic_e_inc(out.raw(), cphi.raw(), cm.raw(), 0, PREC);
         else acb_elliptic_pi_inc(out.raw(), cn.raw(), cphi.raw(), cm.raw(), 0, PREC);
         if (!acb_is_finite(out.raw())) return partial_entire();
-        Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
-        if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return partial_entire();
-        return make_val(std::move(re), min_def(phi.def, m.def));
+        Arb re; acb_get_real(re.raw(), out.raw());
+        if (!arb_valid(re.raw())) return partial_entire();
+        return make_val(std::move(re), d);
     }
     case Op::EllipticPi: {
+        // Complete third kind. Domain: m < 1, n != 1. For n > 1 the real part of
+        // acb_elliptic_pi is the Cauchy principal value (upstream arb_elliptic_pi).
         IVal n = arg(0), m = arg(1);
         if (n.def == DEF_NONE || m.def == DEF_NONE) return none_val();
+        double nlo, nhi, mlo, mhi;
+        bounds_d(n.a.raw(), nlo, nhi); bounds_d(m.a.raw(), mlo, mhi);
+        if (mlo >= 1.0) return none_val();            // m must be < 1
+        Def d = min_def(n.def, m.def);
+        if (mhi >= 1.0) d = DEF_PARTIAL;
+        if (nlo == 1.0 && nhi == 1.0) return none_val();  // Pi(1, m) diverges
+        if (nlo <= 1.0 && nhi >= 1.0) return partial_entire(); // n may be 1
         Acb cn, cm, out;
         acb_set_arb(cn.raw(), n.a.raw()); acb_set_arb(cm.raw(), m.a.raw());
         acb_elliptic_pi(out.raw(), cn.raw(), cm.raw(), PREC);
         if (!acb_is_finite(out.raw())) return partial_entire();
-        Arb re, im; acb_get_real(re.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
-        if (!contains_zero(im.raw()) || !arb_valid(re.raw())) return partial_entire();
-        return make_val(std::move(re), min_def(n.def, m.def));
+        Arb re; acb_get_real(re.raw(), out.raw());
+        if (!arb_valid(re.raw())) return partial_entire();
+        return make_val(std::move(re), d);
     }
     case Op::ExpIntegralE: {
         IVal n = arg(0), x = arg(1);
         if (n.def == DEF_NONE || x.def == DEF_NONE) return none_val();
-        Arb r; arb_hypgeom_expint(r.raw(), n.a.raw(), x.a.raw(), PREC);
+        // E_n(x) has a branch cut on x < 0.
+        IVal xc; if (!clip_to_domain(x, 0.0, INFINITY, xc)) return none_val();
+        Arb r; arb_hypgeom_expint(r.raw(), n.a.raw(), xc.a.raw(), PREC);
         if (!arb_valid(r.raw())) return partial_entire();
-        return make_val(std::move(r), min_def(n.def, x.def));
+        return make_val(std::move(r), min_def(n.def, xc.def));
     }
     case Op::LambertW: {
         if (e.args.size() == 2) {
@@ -931,10 +1050,9 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
             if (!is_exact_si(k.a.raw(), ki) || (ki != 0 && ki != -1)) return partial_entire();
             double lo, hi; bounds_d(x.a.raw(), lo, hi);
             double minx = -1.0 / std::exp(1.0);
-            if (ki == 0 && hi < minx) return none_val();
-            if (ki == -1 && (hi >= 0.0 || lo < minx)) {
-                if (hi < minx) return none_val();
-            }
+            // Upstream exp_log.rs: W_0 needs x >= -1/e, W_{-1} needs -1/e <= x < 0.
+            if (ki == 0) { if (hi < minx) return none_val(); }
+            else { if (hi <= minx || lo >= 0.0) return none_val(); }
             Acb cx, out; fmpz_t kz; fmpz_init(kz); fmpz_set_si(kz, ki);
             acb_set_arb(cx.raw(), x.a.raw());
             acb_lambertw(out.raw(), cx.raw(), kz, 0, PREC);
@@ -986,15 +1104,17 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
             // acb_polylog takes (s, z).
             IVal s = arg(0), x = arg(1);
             if (s.def == DEF_NONE || x.def == DEF_NONE) return none_val();
+            // Li_s(x) has a branch cut on the real axis for x > 1.
+            IVal xc; if (!clip_to_domain(x, -INFINITY, 1.0, xc)) return none_val();
             Acb cs, cx, out;
-            acb_set_arb(cs.raw(), s.a.raw()); acb_set_arb(cx.raw(), x.a.raw());
+            acb_set_arb(cs.raw(), s.a.raw()); acb_set_arb(cx.raw(), xc.a.raw());
             acb_polylog(out.raw(), cs.raw(), cx.raw(), PREC);
             if (!acb_is_finite(out.raw())) return partial_entire();
             Arb r, im; acb_get_real(r.raw(), out.raw()); acb_get_imag(im.raw(), out.raw());
             if (!contains_zero(im.raw())) return partial_entire();
             Arb re; acb_get_real(re.raw(), out.raw());
             if (!arb_valid(re.raw())) return partial_entire();
-            return make_val(std::move(re), min_def(s.def, x.def));
+            return make_val(std::move(re), min_def(s.def, xc.def));
         }
         if (e.args.empty()) return none_val();
         IVal x = arg(0); if (x.def == DEF_NONE) return none_val();
