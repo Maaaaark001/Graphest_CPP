@@ -397,6 +397,7 @@
     if (cssW < 2 || cssH < 2) return;
     const ctrl = new AbortController();
     rel.controller = ctrl;
+    const px = renderPixelSize();
     // Staleness is tracked per relation; a global counter would drop all but
     // the last concurrently-rendered relation when several rows are visible.
     const seq = (rel.renderSeq = (rel.renderSeq || 0) + 1);
@@ -415,8 +416,8 @@
         body: {
           relation: rel.relation,
           bounds: [viewAtRequest.xmin, viewAtRequest.xmax, viewAtRequest.ymin, viewAtRequest.ymax],
-          width: cssW,
-          height: cssH,
+          width: px.w,
+          height: px.h,
           ssaa: 1,
           threads: Math.min(4, maxThreads()), // previews use a modest thread budget; exports can raise it
           timeout_ms: PREVIEW_RENDER_TIMEOUT_MS,
@@ -467,6 +468,18 @@
     drawScene();
   }
 
+  // Preview renders are requested at device-pixel resolution so the canvas is
+  // sharp on HiDPI screens.  The pixel count is capped so a large canvas never
+  // asks for an unbounded image.
+  function renderPixelSize() {
+    const base = Math.max(1, cssW * cssH);
+    const cap = 8 * 1024 * 1024;
+    let scale = Math.min(dpr || 1, 2);
+    if (base * scale * scale > cap) scale = Math.sqrt(cap / base);
+    scale = Math.max(1, scale);
+    return { w: Math.max(1, Math.round(cssW * scale)), h: Math.max(1, Math.round(cssH * scale)) };
+  }
+
   // Reads the NDJSON progressive render stream (POST /api/render-stream),
   // painting every frame as it arrives. Resolves with the final "done" message,
   // or null when the stream ended without one.
@@ -511,25 +524,34 @@
     if (!sameView(viewAtRequest, state.view)) return;
     if (!rel.mask || !rel.bitmap || !sameView(rel.tintBounds, viewAtRequest)) {
       // First frame of this render: start from empty canvases at canvas size.
+      // The mask is device-pixel sized (see renderPixelSize) so the canvas is
+      // crisp on HiDPI screens; the frame carries the exact full-image size.
+      const mw = Math.max(1, Math.round(frame.W || cssW));
+      const mh = Math.max(1, Math.round(frame.H || cssH));
       rel.mask = document.createElement('canvas');
-      rel.mask.width = Math.max(1, Math.round(cssW));
-      rel.mask.height = Math.max(1, Math.round(cssH));
+      rel.mask.width = mw;
+      rel.mask.height = mh;
       rel.bitmap = document.createElement('canvas');
-      rel.bitmap.width = rel.mask.width;
-      rel.bitmap.height = rel.mask.height;
+      rel.bitmap.width = mw;
+      rel.bitmap.height = mh;
       rel.source = null;
       rel.tintBounds = { ...viewAtRequest };
     }
     const mg = rel.mask.getContext('2d');
     const bg = rel.bitmap.getContext('2d');
+    const mw = rel.mask.width, mh = rel.mask.height;
     if (frame.kind === 'band') {
+      // Clear the band first: drawImage composites with source-over, so a
+      // transparent pixel would leave the upscaled preview halo behind.
+      mg.clearRect(frame.x, frame.y, frame.w, frame.h);
+      bg.clearRect(frame.x, frame.y, frame.w, frame.h);
       mg.drawImage(img, frame.x, frame.y, frame.w, frame.h);
       bg.drawImage(tintToCanvas(img, frame.w, frame.h, rel.color), frame.x, frame.y, frame.w, frame.h);
     } else {
-      mg.clearRect(0, 0, rel.mask.width, rel.mask.height);
-      mg.drawImage(img, 0, 0, cssW, cssH);
-      bg.clearRect(0, 0, rel.bitmap.width, rel.bitmap.height);
-      bg.drawImage(tintToCanvas(img, cssW, cssH, rel.color), 0, 0);
+      mg.clearRect(0, 0, mw, mh);
+      mg.drawImage(img, 0, 0, mw, mh);
+      bg.clearRect(0, 0, mw, mh);
+      bg.drawImage(tintToCanvas(img, mw, mh, rel.color), 0, 0);
     }
     drawScene();
   }
@@ -925,7 +947,7 @@
         rel.color = e.target.value;
         const src = rel.mask || rel.source;
         if (src && rel.status === 'ok' && sameView(rel.tintBounds, state.view)) {
-          rel.bitmap = tintToCanvas(src, cssW, cssH, rel.color); // re-tint locally, no network round-trip
+          rel.bitmap = tintToCanvas(src, src.width, src.height, rel.color); // re-tint locally, no network round-trip
           drawScene();
         }
         scheduleSave();
