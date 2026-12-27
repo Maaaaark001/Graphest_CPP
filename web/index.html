@@ -190,15 +190,20 @@
         <label class='modal-field'>
           <span>抗锯齿 SSAA</span>
           <select id='ex-ssaa'>
-            <option value='1'>1×</option>
-            <option value='2'>2×</option>
-            <option value='3'>3×</option>
-            <option value='4'>4×</option>
+            <option value='1'>无</option>
+            <option value='2'>2 × 2</option>
+            <option value='3'>3 × 3</option>
+            <option value='4'>4 × 4</option>
           </select>
         </label>
         <label class='modal-field'>
           <span>线程数</span>
           <select id='ex-threads'></select>
+        </label>
+        <label class='modal-field'>
+          <span>每块超时 (ms)</span>
+          <input id='ex-timeout' type='number' min='100' max='600000' step='1000' inputmode='numeric' aria-describedby='ex-timeout-err'>
+          <span class='field-err' id='ex-timeout-err' role='alert'></span>
         </label>
         <label class='modal-field modal-field--wide'>
           <span>背景</span>
@@ -219,9 +224,18 @@
         <label class='modal-check'>
           <input id='ex-axes' type='checkbox'> <span>包含坐标轴与刻度标签</span>
         </label>
+        <label class='modal-check modal-field--wide'>
+          <input id='ex-alpha' type='checkbox'> <span>在线性色彩空间中合成 alpha</span>
+        </label>
+        <label class='modal-field modal-field--wide'>
+          <span>文件名</span>
+          <input id='ex-filename' type='text' spellcheck='false' autocomplete='off' aria-describedby='ex-filename-err'>
+          <span class='field-err' id='ex-filename-err' role='alert'></span>
+        </label>
       </div>
       <div class='modal-meta'>实时像素数：<span id='ex-pixels' class='mono'>0 px</span> · 仅导出可见关系</div>
       <div class='modal-error' id='export-error' role='alert'></div>
+      <ul class='export-messages' id='export-messages' hidden></ul>
       <div class='modal-progress' id='export-progress' hidden>
         <div class='bar'><span id='export-bar'></span></div>
         <span id='export-pct' class='mono'>0%</span>

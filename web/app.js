@@ -2624,6 +2624,78 @@
     return null; // transparent
   }
 
+  // ---- export helpers (per-tile timeout, linear alpha, per-tile messages)
+  const EXPORT_NAME_BAD = '\\/:*?"<>|';
+  function defaultExportName() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return 'graphest-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.png';
+  }
+  function exportFileName(value) {
+    let name = typeof value === 'string' ? value.trim() : '';
+    for (const ch of EXPORT_NAME_BAD) name = name.split(ch).join('_');
+    if (!name) return defaultExportName();
+    if (!/\.png$/i.test(name)) name += '.png';
+    return name;
+  }
+
+  function renderExportMessages(rows) {
+    const list = $('export-messages');
+    if (!list) return;
+    list.textContent = '';
+    list.hidden = !rows.length;
+    for (const row of rows) {
+      const li = document.createElement('li');
+      const rel = document.createElement('span');
+      rel.className = 'ex-rel';
+      rel.textContent = row.relation;
+      rel.title = row.message || row.relation;
+      const state = document.createElement('span');
+      state.className = 'ex-state' + (row.tone ? ' ex-state--' + row.tone : '');
+      state.textContent = row.state;
+      li.appendChild(rel);
+      li.appendChild(state);
+      list.appendChild(li);
+    }
+  }
+
+  // Linear-light sRGB compositing (upstream correctAlpha): blend the stroke
+  // layer over the background in linear space, then encode back to sRGB.
+  let srgbToLinearLut = null;
+  let linearToSrgbLut = null;
+  function linearLuts() {
+    if (srgbToLinearLut) return;
+    srgbToLinearLut = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const c = i / 255;
+      srgbToLinearLut[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+    linearToSrgbLut = new Uint8Array(4097);
+    for (let i = 0; i <= 4096; i++) {
+      const v = i / 4096;
+      const s = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+      linearToSrgbLut[i] = Math.round(clamp(s, 0, 1) * 255);
+    }
+  }
+  function compositeLinear(dstCtx, srcCanvas, W, H) {
+    linearLuts();
+    const d = dstCtx.getImageData(0, 0, W, H);
+    const s = srcCanvas.getContext('2d').getImageData(0, 0, W, H);
+    const dd = d.data;
+    const ss = s.data;
+    for (let i = 0; i < dd.length; i += 4) {
+      const a = ss[i + 3] / 255;
+      if (a === 0) continue;
+      const ia = 1 - a;
+      for (let k = 0; k < 3; k++) {
+        const v = srgbToLinearLut[ss[i + k]] * a + srgbToLinearLut[dd[i + k]] * ia;
+        dd[i + k] = linearToSrgbLut[Math.max(0, Math.min(4096, Math.round(v * 4096)))];
+      }
+      dd[i + 3] = Math.round((a + (dd[i + 3] / 255) * ia) * 255);
+    }
+    dstCtx.putImageData(d, 0, 0);
+  }
+
   function defaultExportSettings() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(EXPORT_SETTINGS_KEY) || 'null'); } catch (e) { saved = null; }
@@ -2638,6 +2710,9 @@
       ymax: isFinite(s.ymax) ? s.ymax : v.ymax,
       ssaa: clamp(Math.round(s.ssaa) || 1, 1, 4),
       threads: clamp(Math.round(s.threads) || 1, 1, maxThreads()),
+      timeout: clamp(Math.round(s.timeout) || EXPORT_RENDER_TIMEOUT_MS, 100, 600000),
+      correctAlpha: typeof s.correctAlpha === 'boolean' ? s.correctAlpha : false,
+      filename: exportFileName(s.filename),
       background: ['document', 'transparent', 'white', 'dark', 'theme'].includes(s.background) ? s.background : 'document',
       showGrid: typeof s.showGrid === 'boolean' ? s.showGrid : state.showMajorGrid,
       showMinorGrid: typeof s.showMinorGrid === 'boolean' ? s.showMinorGrid : state.showMinorGrid,
@@ -2663,6 +2738,12 @@
       threadsSel.appendChild(o);
     }
     threadsSel.value = String(s.threads);
+    $('ex-timeout').value = String(s.timeout);
+    $('ex-timeout-err').textContent = '';
+    $('ex-alpha').checked = s.correctAlpha;
+    $('ex-filename').value = s.filename;
+    $('ex-filename-err').textContent = '';
+    renderExportMessages([]);
     $('ex-bg').value = s.background;
     $('ex-grid').checked = s.showGrid;
     $('ex-minor-grid').checked = s.showMinorGrid;
@@ -2677,12 +2758,19 @@
     const box = $('export-error');
     box.textContent = '';
     box.className = 'modal-error';
+    $('ex-timeout-err').textContent = '';
+    $('ex-filename-err').textContent = '';
     const width = Math.round(Number($('ex-width').value));
     const height = Math.round(Number($('ex-height').value));
     const xmin = Number($('ex-xmin').value), xmax = Number($('ex-xmax').value);
     const ymin = Number($('ex-ymin').value), ymax = Number($('ex-ymax').value);
     const ssaa = Math.round(Number($('ex-ssaa').value));
     const threads = Math.round(Number($('ex-threads').value));
+    const timeout = Math.round(Number($('ex-timeout').value));
+    const rawName = $('ex-filename').value.trim();
+    let cleanedName = rawName;
+    for (const ch of EXPORT_NAME_BAD) cleanedName = cleanedName.split(ch).join('_');
+    $('ex-filename-err').textContent = cleanedName !== rawName ? '已替换文件名中的非法字符。' : '';
     if (!isFinite(width) || !isFinite(height) || width < 1 || width > 4096 || height < 1 || height > 4096) {
       box.textContent = '像素尺寸必须是 1..4096 之间的整数。';
       return null;
@@ -2699,7 +2787,13 @@
       box.textContent = '线程数必须是 1..' + maxThreads() + '。';
       return null;
     }
-    return { width, height, xmin, xmax, ymin, ymax, ssaa, threads, background: $('ex-bg').value,
+    if (!isFinite(timeout) || timeout < 100 || timeout > 600000) {
+      $('ex-timeout-err').textContent = '每块超时必须是 100..600000 毫秒之间的整数。';
+      return null;
+    }
+    return { width, height, xmin, xmax, ymin, ymax, ssaa, threads, timeout,
+             correctAlpha: $('ex-alpha').checked, filename: exportFileName(rawName),
+             background: $('ex-bg').value,
              showGrid: $('ex-grid').checked, showMinorGrid: $('ex-minor-grid').checked,
              showAxes: $('ex-axes').checked };
   }
@@ -2777,16 +2871,23 @@
     setExportProgress(0, rels.length, '正在渲染 0/' + rels.length + '…');
     const errors = [];
     const warnings = [];
+    const tiles = rels.map((rel) => ({ relation: rel.relation, state: '等待', tone: '', message: '' }));
+    const refreshTiles = () => renderExportMessages(tiles);
+    refreshTiles();
     let done = 0;
 
     async function renderOne(rel, index) {
       const ctrl = new AbortController();
       controllers.push(ctrl);
+      const tile = tiles[index];
+      tile.state = '渲染中';
+      tile.tone = '';
+      refreshTiles();
       try {
         const res = await request(API.render, {
           method: 'POST',
           signal: ctrl.signal,
-          timeoutMs: EXPORT_TIMEOUT_MS,
+          timeoutMs: settings.timeout + 5000,
           body: {
             relation: rel.relation,
             bounds: [settings.xmin, settings.xmax, settings.ymin, settings.ymax],
@@ -2794,7 +2895,7 @@
             height: H,
             ssaa: settings.ssaa,
             threads: settings.threads,
-            timeout_ms: EXPORT_RENDER_TIMEOUT_MS,
+            timeout_ms: settings.timeout,
           },
         });
         const ct = res.headers.get('content-type') || '';
@@ -2807,15 +2908,36 @@
           throw new ApiError(msg, res.status);
         }
         const img = await loadImage(await res.blob());
-        if (res.headers.get('X-Graphest-Timed-Out') === '1') warnings.push(rel.relation);
+        if (res.headers.get('X-Graphest-Timed-Out') === '1') {
+          warnings.push(rel.relation);
+          tile.state = '部分结果';
+          tile.tone = 'warn';
+          tile.message = '渲染超时，已导出部分结果';
+        } else {
+          tile.state = '完成';
+          tile.tone = 'ok';
+        }
         // alpha mask (uncertain coverage included) tinted with the relation colour
         const tinted = tintToCanvas(img, W, H, rel.color);
-        drawRelationBitmap({ bitmap: tinted, thickness: rel.thickness }, g, W, H, scale, { full: true });
+        if (settings.correctAlpha) {
+          const layer = document.createElement('canvas');
+          layer.width = W;
+          layer.height = H;
+          const lg = layer.getContext('2d');
+          drawRelationBitmap({ bitmap: tinted, thickness: rel.thickness }, lg, W, H, scale, { full: true });
+          compositeLinear(g, layer, W, H);
+        } else {
+          drawRelationBitmap({ bitmap: tinted, thickness: rel.thickness }, g, W, H, scale, { full: true });
+        }
       } catch (err) {
-        if (err && err.cancelled && exportRun.aborted) return; // user cancelled
+        if (err && err.cancelled && exportRun.aborted) { tile.state = '已取消'; return; }
         errors.push({ relation: rel.relation, message: err && err.message ? err.message : String(err) });
+        tile.state = '失败';
+        tile.tone = 'err';
+        tile.message = err && err.message ? err.message : String(err);
       } finally {
         done++;
+        refreshTiles();
         setExportProgress(done, rels.length, '正在渲染 ' + done + '/' + rels.length + '…');
       }
     }
@@ -2854,9 +2976,7 @@
         updateExportButtons();
         return;
       }
-      const d = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const name = 'graphest-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.png';
+      const name = settings.filename;
       download(name, blob);
       toast('已导出 ' + name + '（' + W + '×' + H + '）' + (warnings.length ? '，' + warnings.length + ' 条为超时部分结果' : ''));
       closeModal($('export-modal'));

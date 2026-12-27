@@ -413,6 +413,27 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-
   background: var(--danger-soft); border-radius: 8px; padding: 7px 10px;
 }
 .modal-error:empty { display: none; }
+.export-messages {
+  margin: 8px 0 0; padding: 0; list-style: none;
+  max-height: 132px; overflow-y: auto;
+  border: 1px solid var(--hairline); border-radius: 8px;
+  font-size: 11.5px; color: var(--muted);
+}
+.export-messages[hidden] { display: none; }
+.export-messages li {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 4px 9px; border-bottom: 1px solid var(--hairline);
+}
+.export-messages li:last-child { border-bottom: none; }
+.export-messages .ex-rel {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  color: var(--ink); font-family: var(--font-mono);
+}
+.export-messages .ex-state { flex: 0 0 auto; }
+.export-messages .ex-state--ok { color: var(--ok); }
+.export-messages .ex-state--warn { color: var(--warn); }
+.export-messages .ex-state--err { color: var(--danger); }
 .modal-progress {
   margin-top: 10px;
   display: flex; align-items: center; gap: 10px;
