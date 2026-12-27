@@ -18,7 +18,7 @@ def main():
         page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
         page.on("pageerror", lambda err: page_errors.append(str(err)))
         page.on("response", lambda resp: render_responses.append((resp.request.method, resp.url, resp.status, resp.headers.get("content-type", ""))) if "/api/" in resp.url else None)
-        page.on("request", lambda req: export_requests.append(req.post_data) if req.url.endswith("/api/render") and req.post_data else None)
+        page.on("request", lambda req: export_requests.append(req.post_data) if (req.url.endswith("/api/render") or req.url.endswith("/api/render-stream")) and req.post_data else None)
         page.goto(BASE, wait_until="networkidle", timeout=30000)
         page.wait_for_function("document.querySelector('#render-status').textContent.includes('已完成')", timeout=15000)
         assert page.locator("#relation-list > li").count() == 1, "default relation missing"
@@ -173,7 +173,7 @@ def main():
         browser.close()
 
     api_errors = [r for r in render_responses if r[2] >= 400 and "/api/parse" not in r[1]]
-    render_ok = [r for r in render_responses if r[1].endswith("/api/render") and r[2] == 200 and r[3] == "image/png"]
+    render_ok = [r for r in render_responses if (r[1].endswith("/api/render") and r[2] == 200 and r[3] == "image/png") or (r[1].endswith("/api/render-stream") and r[2] == 200 and "ndjson" in r[3])]
     parse_ok = [r for r in render_responses if r[1].endswith("/api/parse") and r[2] == 200]
     print("render responses:", len(render_ok), "parse responses:", len(parse_ok))
     print("api errors:", api_errors)

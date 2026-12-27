@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
+import math
 import mimetypes
 import os
 import socket
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -39,6 +42,45 @@ FALLBACK_EXAMPLES: List[Dict[str, str]] = [
     {"name": "正弦曲线", "relation": "y = sin(x)"},
     {"name": "圆", "relation": "x^2 + y^2 = 25"},
 ]
+
+
+def _render_params(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Validates the shared /api/render and /api/render-stream parameters.
+
+    Only the fields the HTTP layer owns are checked here; bounds, size, ssaa
+    range and the rest are validated by the native bridge (CoreBridgeError).
+    """
+    relation = body.get("relation")
+    if not isinstance(relation, str) or not relation.strip():
+        raise ValueError("relation must be a non-empty string")
+    ssaa = body.get("ssaa", 1)
+    if not isinstance(ssaa, int) or isinstance(ssaa, bool) or not (1 <= ssaa <= 4):
+        raise ValueError("ssaa must be an integer between 1 and 4")
+    background = body.get("background", "transparent")
+    foreground = body.get("foreground", None)
+    if background is not None and not isinstance(background, str):
+        raise ValueError("background must be a string or null")
+    if foreground is not None and not isinstance(foreground, str):
+        raise ValueError("foreground must be a string or null")
+    return {
+        "relation": relation,
+        "bounds": body.get("bounds"),
+        "width": body.get("width", 512),
+        "height": body.get("height", 512),
+        "ssaa": ssaa,
+        "timeout_ms": body.get("timeout_ms", 2000),
+        "threads": body.get("threads", 1),
+        "pen_size": body.get("pen_size", 1.0),
+        "dilate": body.get("dilate", "1"),
+        "pad_bottom": body.get("pad_bottom", 0),
+        "pad_left": body.get("pad_left", 0),
+        "pad_right": body.get("pad_right", 0),
+        "pad_top": body.get("pad_top", 0),
+        "gray_alpha": bool(body.get("gray_alpha", False)),
+        "mem_limit_mb": body.get("mem_limit_mb", 1024),
+        "background": background,
+        "foreground": foreground,
+    }
 
 
 class GraphestHTTPServer(ThreadingHTTPServer):
@@ -178,6 +220,8 @@ class GraphestHandler(BaseHTTPRequestHandler):
             self._handle_parse()
         elif path == "/api/render":
             self._handle_render()
+        elif path == "/api/render-stream":
+            self._handle_render_stream()
         elif path.startswith("/api/"):
             self._drain_body()
             self._send_api_error(404, "unknown API endpoint")
@@ -290,48 +334,21 @@ class GraphestHandler(BaseHTTPRequestHandler):
     def _handle_render(self) -> None:
         try:
             body = self._read_json_body()
+            params = _render_params(body)
         except ValueError as exc:
             self._send_api_error(400, str(exc))
             return
-        relation = body.get("relation")
-        if not isinstance(relation, str) or not relation.strip():
-            self._send_api_error(400, "relation must be a non-empty string")
-            return
-        bounds = body.get("bounds")
-        width = body.get("width", 512)
-        height = body.get("height", 512)
-        ssaa = body.get("ssaa", 1)
-        if not isinstance(ssaa, int) or isinstance(ssaa, bool) or not (1 <= ssaa <= 4):
-            self._send_api_error(400, "ssaa must be an integer between 1 and 4")
-            return
-        timeout_ms = body.get("timeout_ms", 2000)
-        threads = body.get("threads", 1)
-        # Upstream graph-pipeline options (all optional; defaults reproduce the
-        # plain ternary render used by the canvas).
-        pen_size = body.get("pen_size", 1.0)
-        dilate = body.get("dilate", "1")
-        pad_bottom = body.get("pad_bottom", 0)
-        pad_left = body.get("pad_left", 0)
-        pad_right = body.get("pad_right", 0)
-        pad_top = body.get("pad_top", 0)
-        gray_alpha = body.get("gray_alpha", False)
-        mem_limit_mb = body.get("mem_limit_mb", 1024)
-        background = body.get("background", "transparent")
-        foreground = body.get("foreground", None)
-        if background is not None and not isinstance(background, str):
-            self._send_api_error(400, "background must be a string or null")
-            return
-        if foreground is not None and not isinstance(foreground, str):
-            self._send_api_error(400, "foreground must be a string or null")
-            return
+        width = params["width"]
+        height = params["height"]
         try:
             png, stats = core_bridge.render_png(
-                relation, bounds, width, height, ssaa, timeout_ms, threads,
-                pen_size=pen_size, dilate=dilate,
-                pad_bottom=pad_bottom, pad_left=pad_left,
-                pad_right=pad_right, pad_top=pad_top,
-                gray_alpha=bool(gray_alpha), mem_limit_mb=mem_limit_mb,
-                background=background, foreground=foreground,
+                params["relation"], params["bounds"], width, height,
+                params["ssaa"], params["timeout_ms"], params["threads"],
+                pen_size=params["pen_size"], dilate=params["dilate"],
+                pad_bottom=params["pad_bottom"], pad_left=params["pad_left"],
+                pad_right=params["pad_right"], pad_top=params["pad_top"],
+                gray_alpha=params["gray_alpha"], mem_limit_mb=params["mem_limit_mb"],
+                background=params["background"], foreground=params["foreground"],
             )
         except core_bridge.CoreParseError as exc:
             self._send_api_error(400, exc.message, start=exc.start, end=exc.end)
@@ -355,6 +372,167 @@ class GraphestHandler(BaseHTTPRequestHandler):
             "X-Graphest-Height": str(stats.get("height", height)),
         }
         self._send_bytes(200, png, "image/png", extra)
+
+    def _handle_render_stream(self) -> None:
+        """Progressive render: streams NDJSON frames as rows of the image finish.
+
+        Frame 1 (optional) is a 1/4-resolution preview so the canvas shows
+        something almost immediately.  Then full-resolution row bands are
+        streamed (each band is an independent render of the same world region,
+        exactly like the threaded strip renderer), and for relations whose
+        pixels are not row-independent (parametric / free parameters) a single
+        full-resolution frame is streamed instead.  The last line is
+        {"type":"done",...}.
+        """
+        try:
+            body = self._read_json_body()
+            params = _render_params(body)
+        except ValueError as exc:
+            self._send_api_error(400, str(exc))
+            return
+        relation = params["relation"]
+        bounds = params["bounds"]
+        if not isinstance(bounds, (list, tuple)) or len(bounds) != 4:
+            self._send_api_error(400, "bounds must be [xmin, xmax, ymin, ymax]")
+            return
+        try:
+            xmin, xmax, ymin, ymax = (float(v) for v in bounds)
+        except (TypeError, ValueError):
+            self._send_api_error(400, "bounds must be [xmin, xmax, ymin, ymax]")
+            return
+        if not all(math.isfinite(v) for v in (xmin, xmax, ymin, ymax)) or not (xmin < xmax and ymin < ymax):
+            self._send_api_error(400, "invalid bounds: require xmin < xmax and ymin < ymax")
+            return
+        width = params["width"]
+        height = params["height"]
+        if not isinstance(width, int) or isinstance(width, bool) or not (1 <= width <= 4096):
+            self._send_api_error(400, "width must be an integer between 1 and 4096")
+            return
+        if not isinstance(height, int) or isinstance(height, bool) or not (1 <= height <= 4096):
+            self._send_api_error(400, "height must be an integer between 1 and 4096")
+            return
+        timeout_ms = params["timeout_ms"]
+        if not isinstance(timeout_ms, int) or isinstance(timeout_ms, bool) or not (1 <= timeout_ms <= 60000):
+            self._send_api_error(400, "timeout_ms must be an integer between 1 and 60000")
+            return
+        threads = params["threads"]
+        # Parse first: gives a JSON error before streaming starts and tells us
+        # whether rows of the image are independent.
+        try:
+            parsed = core_bridge.parse(relation)
+        except core_bridge.CoreParseError as exc:
+            self._send_api_error(400, exc.message, start=exc.start, end=exc.end)
+            return
+        except core_bridge.CoreBridgeError as exc:
+            self._send_api_error(400, str(exc))
+            return
+        rtype = str(parsed.get("type") or "")
+        vars_ = parsed.get("vars") or []
+        has_free = any(str(v) in ("t", "m", "n") for v in vars_)
+        # Parametric / free-parameter relations subdivide parameter space, so
+        # their pixels are not independent per row: stream one full frame.
+        banded = rtype != "parametric" and not has_free
+
+        def render(bx: Any, bw: int, bh: int, budget_ms: int, ssaa: int = 1):
+            return core_bridge.render_png(
+                relation, bx, bw, bh, ssaa, budget_ms, threads,
+                pen_size=params["pen_size"], dilate=params["dilate"],
+                pad_bottom=params["pad_bottom"], pad_left=params["pad_left"],
+                pad_right=params["pad_right"], pad_top=params["pad_top"],
+                gray_alpha=params["gray_alpha"], mem_limit_mb=params["mem_limit_mb"],
+                background=params["background"], foreground=params["foreground"],
+            )
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        started = time.monotonic()
+        budget_ms = float(timeout_ms)
+
+        def remaining() -> float:
+            return budget_ms - (time.monotonic() - started) * 1000.0
+
+        def emit(obj: Dict[str, Any]) -> None:
+            data = (json.dumps(obj, separators=(",", ":")) + "\n").encode("utf-8")
+            self.wfile.write(("%x\r\n" % len(data)).encode("ascii") + data + b"\r\n")
+            self.wfile.flush()
+
+        def finish() -> None:
+            self.wfile.write(b"0\r\n\r\n")
+            self.wfile.flush()
+
+        def send_frame(kind: str, bw: int, bh: int, png: bytes, stats: Dict[str, Any], **extra: Any) -> None:
+            msg: Dict[str, Any] = {
+                "type": "frame", "kind": kind, "x": 0, "y": 0, "w": bw, "h": bh,
+                "W": width, "H": height,
+                "png": base64.b64encode(png).decode("ascii"),
+                "stats": stats,
+            }
+            msg.update(extra)
+            emit(msg)
+
+        try:
+            # 1. Quick low-resolution frame (1/16 of the full pixel count) so
+            #    something is visible within a few hundred milliseconds.
+            if width * height >= 256 * 256 and remaining() >= 500.0:
+                scale = 4
+                pw = max(16, (width + scale - 1) // scale)
+                ph = max(16, (height + scale - 1) // scale)
+                pre_budget = max(1, int(min(250.0, remaining() * 0.15)))
+                png, stats = render([xmin, xmax, ymin, ymax], pw, ph, pre_budget, ssaa=1)
+                send_frame("preview", pw, ph, png, stats)
+            # 2. Full-resolution frames.
+            if banded:
+                band_rows = max(16, (height + 7) // 8)
+                bands = [(y0, min(y0 + band_rows, height)) for y0 in range(0, height, band_rows)]
+                total = len(bands)
+                acc: Dict[str, Any] = {
+                    "pixels": width * height, "pixels_true": 0, "pixels_uncertain": 0,
+                    "pixels_complete": 0, "eval_count": 0, "timed_out": False,
+                    "type": rtype, "threads": threads, "width": width, "height": height,
+                    "complete": True,
+                }
+                for bi, (y0, y1) in enumerate(bands):
+                    left = total - bi
+                    budget = max(1, int(remaining() / left))
+                    ytop = ymax - (y0 / height) * (ymax - ymin)
+                    ybot = ymax - (y1 / height) * (ymax - ymin)
+                    png, stats = render([xmin, xmax, ybot, ytop], width, y1 - y0, budget)
+                    send_frame("band", width, y1 - y0, png, stats, index=bi, count=total, y=y0)
+                    for key in ("pixels_true", "pixels_uncertain", "pixels_complete", "eval_count"):
+                        acc[key] += int(stats.get(key, 0) or 0)
+                    acc["timed_out"] = acc["timed_out"] or bool(stats.get("timed_out"))
+                acc["complete"] = (acc["pixels_uncertain"] == 0) and not acc["timed_out"]
+                acc["time_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+            else:
+                png, stats = render([xmin, xmax, ymin, ymax], width, height, max(1, int(remaining())))
+                send_frame("full", width, height, png, stats)
+                acc = dict(stats)
+                acc["time_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+            emit({
+                "type": "done", "stats": acc,
+                "complete": bool(acc.get("complete")),
+                "timed_out": bool(acc.get("timed_out")),
+                "relation_type": acc.get("type", rtype),
+            })
+            finish()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.close_connection = True
+        except core_bridge.CoreBridgeError as exc:
+            try:
+                emit({"type": "error", "message": str(exc)})
+                finish()
+            except OSError:
+                self.close_connection = True
+        except Exception as exc:  # pragma: no cover - defensive last resort
+            try:
+                emit({"type": "error", "message": "render failed: " + str(exc)})
+                finish()
+            except OSError:
+                self.close_connection = True
 
 
 def load_examples(path: Optional[Path] = None) -> List[Dict[str, str]]:

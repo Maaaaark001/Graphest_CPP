@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import http.client
 import io
 import json
@@ -218,6 +219,89 @@ class BackendTests(unittest.TestCase):
         for payload in bad_payloads:
             with self.subTest(payload=payload):
                 status, _, body = self.post_json("/api/render", payload)
+                self.assertEqual(status, 400)
+                self.assertFalse(json.loads(body)["ok"])
+
+    def stream_render(self, payload):
+        """POST /api/render-stream and return (status, headers, frames, final)."""
+        status, headers, body = self.post_json("/api/render-stream", payload)
+        frames = []
+        final = None
+        for line in body.decode("utf-8").splitlines():
+            if not line.strip():
+                continue
+            msg = json.loads(line)
+            if msg.get("type") == "frame":
+                frames.append(msg)
+            elif msg.get("type") == "done":
+                final = msg
+        return status, headers, frames, final
+
+    def test_render_stream_bands(self):
+        payload = {
+            "relation": "y = sin(x)",
+            "bounds": [-10, 10, -10, 10],
+            "width": 320, "height": 240, "ssaa": 1, "timeout_ms": 4000, "threads": 2,
+        }
+        status, headers, frames, final = self.stream_render(payload)
+        self.assertEqual(status, 200)
+        self.assertIn("ndjson", headers.get("Content-Type", ""))
+        self.assertIsNotNone(final, "missing done line")
+        self.assertEqual(frames[0]["kind"], "preview")
+        bands = [f for f in frames if f["kind"] == "band"]
+        self.assertGreaterEqual(len(bands), 2)
+        covered = []
+        for band in bands:
+            self.assertEqual(band["w"], 320)
+            self.assertEqual(band["W"], 320)
+            covered.extend(range(band["y"], band["y"] + band["h"]))
+        self.assertEqual(covered, list(range(240)))
+        # Row bands must reproduce the plain /api/render image exactly.
+        status2, _, full_body = self.post_json("/api/render", payload)
+        self.assertEqual(status2, 200)
+        fw, fh, full_alpha = decode_png(full_body)
+        self.assertEqual((fw, fh), (320, 240))
+        rows = [full_alpha[y * fw:(y + 1) * fw] for y in range(fh)]
+        for band in bands:
+            bw, bh, balpha = decode_png(base64.b64decode(band["png"]))
+            self.assertEqual((bw, bh), (band["w"], band["h"]))
+            for r in range(bh):
+                self.assertEqual(balpha[r * bw:(r + 1) * bw], rows[band["y"] + r])
+        self.assertTrue(final["complete"])
+        self.assertFalse(final["timed_out"])
+        self.assertEqual(final["stats"]["pixels"], 320 * 240)
+
+    def test_render_stream_parametric_full_frame(self):
+        status, headers, frames, final = self.stream_render({
+            "relation": "x = cos(t) && y = sin(t)",
+            "bounds": [-10, 10, -10, 10],
+            "width": 160, "height": 160, "ssaa": 1, "timeout_ms": 4000, "threads": 2,
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("ndjson", headers.get("Content-Type", ""))
+        kinds = [f["kind"] for f in frames]
+        self.assertIn("full", kinds)
+        self.assertNotIn("band", kinds)
+        self.assertEqual(final["relation_type"], "parametric")
+        full = [f for f in frames if f["kind"] == "full"][0]
+        w, h, alpha = decode_png(base64.b64decode(full["png"]))
+        self.assertEqual((w, h), (160, 160))
+        self.assertGreater(sum(1 for a in alpha if a == 255), 5)
+
+    def test_render_stream_errors(self):
+        status, headers, body = self.post_json("/api/render-stream", {
+            "relation": "y = sin(", "bounds": [-10, 10, -10, 10], "width": 64, "height": 64,
+        })
+        self.assertEqual(status, 400)
+        self.assertIn("application/json", headers.get("Content-Type", ""))
+        self.assertFalse(json.loads(body)["ok"])
+        for payload in (
+            {"relation": "y = x", "bounds": [10, -10, -10, 10], "width": 64, "height": 64},
+            {"relation": "y = x", "bounds": [-1, 1, -1, 1], "width": 64, "height": 64, "ssaa": 9},
+            {"relation": "y = x", "bounds": [-1, 1, -1, 1], "width": 64, "height": 64, "timeout_ms": 0},
+        ):
+            with self.subTest(payload=payload):
+                status, _, body = self.post_json("/api/render-stream", payload)
                 self.assertEqual(status, 400)
                 self.assertFalse(json.loads(body)["ok"])
 

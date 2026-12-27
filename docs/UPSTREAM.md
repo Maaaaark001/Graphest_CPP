@@ -28,6 +28,8 @@
 
 本项目保留了上游的 MIT 许可证与归属声明，详见 `LICENSE`、`THIRD_PARTY_NOTICES.md`。
 
+有意保留的差异（上游 Rust 行为之外的实现选择，例如用 FLINT/Arb 代替 inari、用横向条带流代替 Leaflet 瓦片）记录在 [`docs/DIVERGENCES.md`](DIVERGENCES.md)；前端功能逐项对照见 [`docs/FRONTEND_PARITY.md`](FRONTEND_PARITY.md)。
+
 ## 与上游 Rust 渲染器的像素对等（parity）
 
 `scripts/parity.py` 用上游 `rust/tests/graph_tests/*.rs` 的 282 个用例（表达式 + 参数 + 参考 PNG）逐个渲染本项目的 PNG 并逐像素比较：
@@ -80,6 +82,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
+| 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 渐进式渲染：新增 `POST /api/render-stream`（NDJSON/chunked），先输出 1/4 分辨率预览帧，再按最多 8 条横向带输出全分辨率帧（参数/自由参数关系输出一帧全图），前端 `renderRelation`/`readRenderStream`/`paintRenderFrame` 随到随画；横向带与 `/api/render` 结果逐像素一致（测试覆盖）。新增 `docs/DIVERGENCES.md` 记录有意保留的差异（FLINT/Arb 替代 inari、`root()` 区间牛顿、条带流替代 Leaflet 瓦片等）。33 个 Python 测试 + Playwright UI 冒烟通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 特函数区间包络收紧：`ψ(x)`/`ψ(2,x)` 用分支单调性端点包络、`Li_s(x)`（s>0）单调端点包络、`Γ(a,x)` 取消非正整数 `a` 的提前退出；`root(...)` 改为系数精确性判定 + 二次判别式判空 + 区间牛顿/符号二分定位。282/282 渲染成功、33 逐像素一致、0 失败，平均 99.125%。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 像素对等推进：修复 `pad_top`/`pad_bottom` 方向（`pad.rs` 4/4 完全一致）；解析器接受自由整数参数 `m`/`n` 并按 `block.rs` 的 `(m,n,t)` 细分渲染；`Π(2, x)` 的 `acb_elliptic_pi` 在 `n > 1` 时无界递归导致栈溢出，改为 DLMF 19.6.5 的 `Π(n,m) = K(m) − Π(m/n,m)`。282 个上游参考图中 282 个渲染成功、30 个逐像素一致、0 失败，平均 96.356%。 |
 | 2026-12-26 | `f4bab6d` | 2.5.0 | 0.5.0 | 同步上游 `f4bab6d`：新增 12 个逆 Jacobi 椭圆函数 `cd⁻¹ cn⁻¹ dn⁻¹ sc⁻¹ sd⁻¹ sn⁻¹` 与倒数形式 `dc⁻¹ nc⁻¹ nd⁻¹ cs⁻¹ ds⁻¹ ns⁻¹`（`Def::binary_of_recip`，解析期改写为 `pq⁻¹(1/x, m)`），定义域谓词与单调性来自上游 `arb_interval_set_ops/jacobi.rs`，数值结果与上游单测参考值一致；同时合入上游 2.5.0 全部内容。 |

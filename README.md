@@ -114,6 +114,7 @@ start.bat / start.sh  一键启动脚本
 | GET | `/api/examples` | — | `{ok:true, examples:[{name, relation}]}`（26 个示例，含复数/自由参数/欧拉公式）。 |
 | POST | `/api/parse` | `{"relation":"y = sin(x)"}` | 成功：`{ok:true, type:"explicit_x"|"explicit_y"|"implicit"|"parametric", ast, normalized, vars:[...]}`；语法错误也返回 **HTTP 200**：`{ok:false, error:{message, start, end}}`（供前端高亮范围）。非法 JSON 返回 400。 |
 | POST | `/api/render` | `{"relation":"y = sin(x)", "bounds":[xmin,xmax,ymin,ymax], "width":800, "height":600, "ssaa":1, "threads":1, "timeout_ms":2000}` | 成功：`image/png`，透明底 RGBA（alpha=0 假 / 255 真 / 105 不确定）；`ssaa>1` 时输出为平均覆盖率 alpha（含中间值）。错误：400/500 JSON `{ok:false, error:{message,...}}`。 |
+| POST | `/api/render-stream` | 同 `/api/render` | 成功：`application/x-ndjson`（chunked），逐行 JSON：`{"type":"frame","kind":"preview"|"band"|"full","x","y","w","h","W","H","png":<base64>,"stats":{...}}`，最后一行 `{"type":"done","stats":{...},"complete","timed_out","relation_type"}`。前端渐进式渲染使用：先输出一张 1/4 分辨率预览帧，再按最多 8 条横向带输出全分辨率帧（参数/自由参数关系输出一帧全图）；各带与 `/api/render` 结果逐像素一致。流开始前的错误仍为 400 JSON，流内错误为 `{"type":"error","message":...}`。 |
 
 `/api/render` 响应附带诊断头：`X-Graphest-Type`、`X-Graphest-Complete`、`X-Graphest-Timed-Out`、`X-Graphest-Time-Ms`、`X-Graphest-Pixels-True`、`X-Graphest-Pixels-Uncertain`、`X-Graphest-Threads`。超时也返回 HTTP 200 的部分 PNG（`X-Graphest-Timed-Out: 1`），前端据此在关系行显示「部分结果（计算超时）」。
 

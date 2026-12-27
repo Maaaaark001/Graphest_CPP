@@ -60,7 +60,7 @@ Notes on upstream facts that are easy to misread:
 | Examples | Help > Example Relations opens GitHub URL (`mainMenu.ts:196-205`) | Implemented; `/api/examples` dropdown with 26 entries + fallback (`server.py:329-345`, `app.js:20-31`) | More discoverable than upstream |
 | i18n / localization | No framework, English literals only | Chinese literals only (`index.html:2,18-19`, `app.js` messages) | No language switch in either app |
 | Status/readouts | No status bar; Leaflet zoom control state | Extra: view readout, cursor coordinates, render status, backend readout (`index.html:106-111`, `app.js:968-1008`) | Our addition |
-| High-resolution tiles / progressive rendering | Tile pipeline with parallelism and partial results (`main.ts:700-790`) | Partial; per-relation PNG preview, stale results discarded, partial timeout warning (`app.js:377-462,692-703`) | No tiling or progressive tiles |
+| High-resolution tiles / progressive rendering | Tile pipeline with parallelism and partial results (`main.ts:700-790`) | Implemented; `POST /api/render-stream` streams a low-resolution preview frame then 8 full-resolution row bands (NDJSON), painted as they arrive (`app.js` `renderRelation`/`readRenderStream`/`paintRenderFrame`, `backend/server.py` `_handle_render_stream`); stale results discarded, partial timeout warning | Parametric/free-parameter relations arrive as one full frame; exports still use the single full `/api/render` request |
 | Accessibility of menus/dialogs | Fluent components, focus management, aria | Partial; aria labels on toolbar, dialogs lack focus trap (`index.html:114-185`) | Modal open does not move focus |
 
 ## Prioritized gaps (highest user impact first)

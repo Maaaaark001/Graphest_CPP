@@ -1,0 +1,16 @@
+# Intentional divergences from upstream
+
+Upstream reference: `upstream/graphest-f4bab6d` (v2.5.0, commit `f4bab6d`).
+
+These are places where the C++ port does not reproduce upstream Rust code
+literally, because the alternative is tighter, faster or more robust while the
+observable result is the same or better. They are kept on purpose, not gaps.
+
+| Area | Upstream | Ours | Why | Status |
+|---|---|---|---|---|
+| Interval arithmetic and decorations | `inari` (Rust crate) `DecInterval` / `TupperIntervalSet` | FLINT `arb_t` / `acb_t` with `Def` levels (`DEF_NONE`/`DEF_PARTIAL`/`DEF_FULL`) | FLINT is already the numeric backend and gives verified enclosures; no separate inari port needed. Same contract: input outside the domain -> empty -> no solution -> white; partially defined -> uncertain -> blue | committed (`core/src/eval.cpp`) |
+| Special functions (`psi`, `Li_s` for s>0, incomplete elliptic `F/E/Pi`, `Gamma(a,x)`, `root`) | inari functions + `monotone_over` helpers | FLINT/Arb point evaluations with monotone/parity endpoint enclosures | tighter enclosures, matches upstream reference images (`y = psi(x)` 77.5% -> 99.0%, `Li(3,x)` 2.6% -> 100%, `Pi(2,x,3/10)` 49% -> 99.4%) | committed |
+| `root(cs, k)` | `TupperIntervalSet` root finder on Bernstein coefficients (`interval_set_ops/root.rs`, 873 lines) | exact-coefficient root finding + interval Newton and sign bisection for interval coefficients | same root semantics for exact rational coefficients; interval-coefficient certification is slower on three-root disjunctions (see `docs/UPSTREAM.md` remaining gaps) | partial |
+| Progressive rendering | Leaflet tile pipeline: one `graph` process per tile, tiles appear as they finish (`src/main/main.ts:700-790`) | `POST /api/render-stream`: one HTTP stream with an optional 1/4-resolution preview frame, then 8 full-resolution row bands as NDJSON (`backend/server.py`, `web/app.js`) | no Leaflet/tile map in a plain web app; row bands are pixel-identical to the plain `/api/render` image for explicit/implicit relations (verified), so the final image is unchanged; parametric/free-parameter relations stream one full frame | implemented |
+| `gcd` / `lcm` | interval extension with a Euclid chain over interval sets | exact integers only, `DEF_PARTIAL` otherwise | not ported yet; documented gap | not ported |
+| Frontend shell | Electron + native menu bar + `.graphest` documents | dependency-free web UI (`web/`, `backend/`) | browser deliverable; see `docs/FRONTEND_PARITY.md` for the feature-by-feature table | documented |

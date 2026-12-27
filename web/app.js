@@ -12,6 +12,7 @@
     health: '/api/health',
     parse: '/api/parse',
     render: '/api/render',
+    stream: '/api/render-stream',
     examples: '/api/examples',
   };
   const DEFAULT_VIEW = { xmin: -10, xmax: 10, ymin: -10, ymax: 10 };
@@ -212,7 +213,9 @@
       drawGridAndAxes(ctx, cssW, cssH, state.view, themeVars, { scale: 1, showGrid: state.showGrid, showAxes: state.showAxes });
     }
     for (const rel of state.relations) {
-      if (!rel.visible || rel.status !== 'ok' || !rel.bitmap) continue;
+      // Progressive renders paint while status === 'rendering'.
+      if (!rel.visible || !rel.bitmap) continue;
+      if (rel.status !== 'ok' && rel.status !== 'rendering') continue;
       if (!sameView(rel.tintBounds, state.view)) continue; // view moved: discard stale result
       drawRelationBitmap(rel, ctx, cssW, cssH, 1);
     }
@@ -403,8 +406,9 @@
     rel.error = null;
     updateRow(rel);
     updateRenderPill();
+    let streamTimer = null;
     try {
-      const res = await request(API.render, {
+      const res = await request(API.stream, {
         method: 'POST',
         signal: ctrl.signal,
         timeoutMs: PREVIEW_CLIENT_TIMEOUT_MS,
@@ -419,38 +423,130 @@
         },
       });
       const ct = res.headers.get('content-type') || '';
-      if (ct.indexOf('image/png') < 0) {
-        let msg = '后端未返回图像（Content-Type: ' + ct + '）';
-        try {
-          const data = await res.json();
-          if (data && data.error && data.error.message) msg = data.error.message;
-        } catch (e) { /* ignore */ }
-        throw new ApiError(msg, res.status);
+      if (ct.indexOf('ndjson') < 0 || !res.body || typeof TextDecoder !== 'function') {
+        // Streaming unsupported: fall back to the single-PNG endpoint response.
+        if (ct.indexOf('image/png') < 0) {
+          let msg = '后端未返回图像（Content-Type: ' + ct + '）';
+          try {
+            const data = await res.json();
+            if (data && data.error && data.error.message) msg = data.error.message;
+          } catch (e) { /* ignore */ }
+          throw new ApiError(msg, res.status);
+        }
+        const blob = await res.blob();
+        const img = await loadImage(blob);
+        if (rel.controller !== ctrl || seq !== rel.renderSeq) return; // superseded
+        if (!sameView(viewAtRequest, state.view)) return;        // view moved: drop, do not misdraw
+        tintRelation(rel, img);
+        rel.status = 'ok';
+        rel.partial = res.headers.get('X-Graphest-Timed-Out') === '1';
+        rel.error = null;
+      } else {
+        streamTimer = setTimeout(() => ctrl.abort(), PREVIEW_CLIENT_TIMEOUT_MS);
+        const done = await readRenderStream(res, rel, ctrl, seq, viewAtRequest);
+        if (rel.controller !== ctrl || seq !== rel.renderSeq) return; // superseded
+        if (!sameView(viewAtRequest, state.view)) return;            // view moved: drop
+        if (!done) throw new ApiError('渲染流意外中断', 0);
+        rel.status = 'ok';
+        rel.partial = !!done.timed_out;
+        rel.error = null;
       }
-      const blob = await res.blob();
-      const img = await loadImage(blob);
-      if (rel.controller !== ctrl || seq !== rel.renderSeq) return; // superseded
-      if (!sameView(viewAtRequest, state.view)) return;        // view moved: drop, do not misdraw
-      tintRelation(rel, img);
-      rel.status = 'ok';
-      rel.partial = res.headers.get('X-Graphest-Timed-Out') === '1';
-      rel.error = null;
     } catch (err) {
       if (err && err.cancelled) return;            // aborted because a newer render won
-      if (rel.controller === ctrl) rel.controller = null;
+      if (rel.controller !== ctrl) return;         // superseded: the newer render owns the row
+      rel.controller = null;
       rel.status = 'error';
       rel.partial = false;
-      rel.error = err && err.message ? err.message : String(err);
+      rel.error = err && err.name === 'AbortError' ? '请求超时'
+        : (err && err.message ? err.message : String(err));
+    } finally {
+      if (streamTimer) clearTimeout(streamTimer);
     }
     updateRow(rel);
     updateRenderPill();
     drawScene();
   }
 
+  // Reads the NDJSON progressive render stream (POST /api/render-stream),
+  // painting every frame as it arrives. Resolves with the final "done" message,
+  // or null when the stream ended without one.
+  async function readRenderStream(res, rel, ctrl, seq, viewAtRequest) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buf = '';
+    let done = null;
+    let stale = false;
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buf += decoder.decode(chunk.value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl);
+        buf = buf.slice(nl + 1);
+        if (!line.trim()) continue;
+        let msg;
+        try { msg = JSON.parse(line); } catch (e) { continue; }
+        if (msg.type === 'error') throw new ApiError(msg.message || '渲染失败', 0);
+        if (msg.type === 'done') { done = msg; continue; }
+        if (msg.type !== 'frame') continue;
+        if (rel.controller !== ctrl || seq !== rel.renderSeq) { stale = true; break; }
+        if (!sameView(viewAtRequest, state.view)) { stale = true; break; }
+        await paintRenderFrame(rel, msg, viewAtRequest, ctrl, seq);
+        if (rel.controller !== ctrl || seq !== rel.renderSeq) { stale = true; break; }
+        if (!sameView(viewAtRequest, state.view)) { stale = true; break; }
+      }
+      if (stale) break;
+    }
+    if (stale) { try { reader.cancel(); } catch (e) { /* already closed */ } }
+    return done;
+  }
+
+  // Paints one streamed frame into the relation's mask + tinted bitmap.
+  // "preview"/"full" frames cover the whole canvas (the preview is upscaled);
+  // "band" frames carry their own row offset so they land in place.
+  async function paintRenderFrame(rel, frame, viewAtRequest, ctrl, seq) {
+    const img = await loadImage(base64ToBlob(frame.png));
+    if (rel.controller !== ctrl || seq !== rel.renderSeq) return;
+    if (!sameView(viewAtRequest, state.view)) return;
+    if (!rel.mask || !sameView(rel.tintBounds, viewAtRequest)) {
+      // First frame of this render: start from empty canvases at canvas size.
+      rel.mask = document.createElement('canvas');
+      rel.mask.width = Math.max(1, Math.round(cssW));
+      rel.mask.height = Math.max(1, Math.round(cssH));
+      rel.bitmap = document.createElement('canvas');
+      rel.bitmap.width = rel.mask.width;
+      rel.bitmap.height = rel.mask.height;
+      rel.source = null;
+      rel.tintBounds = { ...viewAtRequest };
+    }
+    const mg = rel.mask.getContext('2d');
+    const bg = rel.bitmap.getContext('2d');
+    if (frame.kind === 'band') {
+      mg.drawImage(img, frame.x, frame.y, frame.w, frame.h);
+      bg.drawImage(tintToCanvas(img, frame.w, frame.h, rel.color), frame.x, frame.y, frame.w, frame.h);
+    } else {
+      mg.clearRect(0, 0, rel.mask.width, rel.mask.height);
+      mg.drawImage(img, 0, 0, cssW, cssH);
+      bg.clearRect(0, 0, rel.bitmap.width, rel.bitmap.height);
+      bg.drawImage(tintToCanvas(img, cssW, cssH, rel.color), 0, 0);
+    }
+    drawScene();
+  }
+
+  // Decodes the base64 PNG payload of a stream frame.
+  function base64ToBlob(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/png' });
+  }
+
   // The PNG is a coverage mask (transparent background, curve drawn in any RGB).
   // Keep only its alpha, then fill the relation colour through that mask.
   function tintRelation(rel, img) {
     rel.source = img;
+    rel.mask = null;
     rel.bitmap = tintToCanvas(img, cssW, cssH, rel.color);
     rel.tintBounds = { ...state.view };
   }
@@ -825,8 +921,9 @@
       if (!rel) return;
       if (e.target.matches('.swatch input')) {
         rel.color = e.target.value;
-        if (rel.source && rel.status === 'ok' && sameView(rel.tintBounds, state.view)) {
-          tintRelation(rel, rel.source); // re-tint locally, no network round-trip
+        const src = rel.mask || rel.source;
+        if (src && rel.status === 'ok' && sameView(rel.tintBounds, state.view)) {
+          rel.bitmap = tintToCanvas(src, cssW, cssH, rel.color); // re-tint locally, no network round-trip
           drawScene();
         }
         scheduleSave();
