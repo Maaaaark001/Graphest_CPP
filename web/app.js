@@ -176,6 +176,10 @@
     showMinorGrid: true,
     showAxes: true,
     theme: 'light',
+    // Graph colours from the document (upstream document.ts background/foreground).
+    // null means "follow the current theme".
+    graphBackground: null,
+    graphForeground: null,
     highRes: true,
     filename: null,
     dirty: false,
@@ -352,12 +356,47 @@
     });
   }
 
-  function setTheme(theme) {
+  function setTheme(theme, persist) {
     state.theme = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', state.theme);
-    try { localStorage.setItem(THEME_KEY, state.theme); } catch (e) { /* private mode */ }
+    // persist === false keeps following the OS preference until the user picks.
+    if (persist !== false) {
+      try { localStorage.setItem(THEME_KEY, state.theme); } catch (e) { /* private mode */ }
+    }
     refreshThemeVars();
     drawScene();
+  }
+
+  // The document carries the graph colours (upstream document.ts background and
+  // foreground, edited in ColorsDialog). A null colour follows the theme; an
+  // explicit one fades into the grid, axes and labels the way upstream's
+  // Color.fade() calls do (GraphView.tsx:247-248).
+  function graphBg() {
+    return state.graphBackground || themeVars['--canvas-bg'] || (state.theme === 'dark' ? '#0d1117' : '#ffffff');
+  }
+
+  function graphFg() {
+    return state.graphForeground || themeVars['--axis'] || (state.theme === 'dark' ? '#e6edf3' : '#000000');
+  }
+
+  function graphColorMap() {
+    if (!state.graphBackground && !state.graphForeground) {
+      return {
+        '--canvas-bg': themeVars['--canvas-bg'],
+        '--grid-minor': themeVars['--grid-minor'],
+        '--grid-major': themeVars['--grid-major'],
+        '--axis': themeVars['--axis'],
+        '--muted': themeVars['--muted'],
+      };
+    }
+    const fg = colorParts(graphFg()).hex;
+    return {
+      '--canvas-bg': graphBg(),
+      '--grid-minor': rgbaString(fg, 0.06),
+      '--grid-major': rgbaString(fg, 0.11),
+      '--axis': rgbaString(fg, 0.55),
+      '--muted': rgbaString(fg, 0.7),
+    };
   }
 
   // ---------------------------------------------------------------- canvas geometry
@@ -387,10 +426,11 @@
   function drawScene() {
     if (cssW < 2 || cssH < 2) return;
     ctx.clearRect(0, 0, cssW, cssH);
-    ctx.fillStyle = themeVars['--canvas-bg'] || '#ffffff';
+    const colors = graphColorMap();
+    ctx.fillStyle = colors['--canvas-bg'] || '#ffffff';
     ctx.fillRect(0, 0, cssW, cssH);
     if (state.showMajorGrid || state.showMinorGrid || state.showAxes) {
-      drawGridAndAxes(ctx, cssW, cssH, state.view, themeVars, {
+      drawGridAndAxes(ctx, cssW, cssH, state.view, colors, {
         scale: 1, showMajorGrid: state.showMajorGrid, showMinorGrid: state.showMinorGrid, showAxes: state.showAxes,
       });
     }
@@ -1615,8 +1655,8 @@
       // the file openable in the desktop app, and they are read back when
       // opening one of its .graphest files.
       version: 1,
-      background: themeVars['--canvas-bg'] || (state.theme === 'dark' ? '#0d1117' : '#ffffff'),
-      foreground: themeVars['--axis'] || (state.theme === 'dark' ? '#e6edf3' : '#000000'),
+      background: graphBg(),
+      foreground: graphFg(),
       center: [(v.xmin + v.xmax) / 2, (v.ymin + v.ymax) / 2],
       zoomLevel: isFinite(zl) ? Math.round(zl) : 6,
       graphs,
@@ -1693,6 +1733,8 @@
   }
 
   function applyDoc(data) {
+    state.graphBackground = validColor(data.background) ? data.background.trim() : null;
+    state.graphForeground = validColor(data.foreground) ? data.foreground.trim() : null;
     if (data.theme === 'light' || data.theme === 'dark') {
       setTheme(data.theme);
     } else {
@@ -1798,7 +1840,7 @@
   // ---------------------------------------------------------------- dialogs
   // Shared plumbing for the four modal windows: focus restore, Escape, and a
   // Tab trap so keyboard focus cannot wander into the page behind the dialog.
-  const MODAL_IDS = ['export-modal', 'settings-modal', 'name-modal', 'confirm-modal', 'goto-modal'];
+  const MODAL_IDS = ['export-modal', 'settings-modal', 'name-modal', 'confirm-modal', 'goto-modal', 'colors-modal'];
   let lastFocus = null;
   let nameAction = null;
   let confirmAction = null;
@@ -1836,6 +1878,7 @@
     else if (id === 'name-modal') { closeModal($('name-modal')); nameAction = null; }
     else if (id === 'confirm-modal') { closeModal($('confirm-modal')); confirmAction = null; }
     else if (id === 'goto-modal') closeModal($('goto-modal'));
+    else if (id === 'colors-modal') closeColorsDialog(true);
   }
 
   function bindModalKeys() {
@@ -2014,6 +2057,65 @@
         if (e.key === 'Enter') { e.preventDefault(); applyGoToDialog(); }
       });
     }
+  }
+
+  // --- colours (upstream ColorsDialog.tsx): the graph background and the axes /
+  // grid colour, stored in the document and shared by the preview and the export.
+  let colorsBefore = null;
+
+  function syncColorsDialog() {
+    $('col-bg').value = colorParts(graphBg()).hex;
+    $('col-fg').value = colorParts(graphFg()).hex;
+    $('col-bg-text').value = graphBg();
+    $('col-fg-text').value = graphFg();
+  }
+
+  function applyColorsDialog() {
+    const bgText = $('col-bg-text').value.trim();
+    const fgText = $('col-fg-text').value.trim();
+    if (validColor(bgText)) state.graphBackground = bgText;
+    if (validColor(fgText)) state.graphForeground = fgText;
+    $('col-bg').value = colorParts(graphBg()).hex;
+    $('col-fg').value = colorParts(graphFg()).hex;
+    drawScene();
+    scheduleSave();
+  }
+
+  function openColorsDialog() {
+    colorsBefore = { bg: state.graphBackground, fg: state.graphForeground };
+    syncColorsDialog();
+    openModal($('colors-modal'), '#col-bg');
+  }
+
+  function closeColorsDialog(revert) {
+    if (revert && colorsBefore) {
+      state.graphBackground = colorsBefore.bg;
+      state.graphForeground = colorsBefore.fg;
+      drawScene();
+      scheduleSave();
+    }
+    colorsBefore = null;
+    closeModal($('colors-modal'));
+  }
+
+  function bindColorsDialog() {
+    $('col-bg').addEventListener('input', () => {
+      $('col-bg-text').value = $('col-bg').value;
+      applyColorsDialog();
+    });
+    $('col-fg').addEventListener('input', () => {
+      $('col-fg-text').value = $('col-fg').value;
+      applyColorsDialog();
+    });
+    for (const id of ['col-bg-text', 'col-fg-text']) {
+      $(id).addEventListener('input', applyColorsDialog);
+      $(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); closeColorsDialog(false); }
+      });
+    }
+    $('colors-ok').addEventListener('click', () => closeColorsDialog(false));
+    $('colors-cancel').addEventListener('click', () => closeColorsDialog(true));
+    $('colors-modal').addEventListener('click', (e) => { if (e.target === $('colors-modal')) closeColorsDialog(true); });
   }
 
   // Mirrors upstream renderer/MenuBar.tsx: File / Graph / Window / Help, with the
@@ -2234,6 +2336,7 @@
     hires: () => toggleHighRes(),
     abort: abortAll,
     goto: openGoToDialog,
+    colors: openColorsDialog,
     fullscreen: toggleFullscreen,
     guide: () => openHelp('guide'),
     releases: () => openHelp('releases'),
@@ -2463,10 +2566,12 @@
   const exportRun = { running: false, aborted: false, controllers: [] };
 
   function exportColorsFor(bg) {
+    if (bg === 'document') return graphColorMap();
     return bg === 'dark' ? DARK_GRID : LIGHT_GRID;
   }
 
   function exportBgColor(bg) {
+    if (bg === 'document') return graphBg();
     if (bg === 'white') return '#ffffff';
     if (bg === 'dark') return '#0d1117';
     if (bg === 'theme') return themeVars['--canvas-bg'] || (state.theme === 'dark' ? '#0d1117' : '#ffffff');
@@ -2487,7 +2592,7 @@
       ymax: isFinite(s.ymax) ? s.ymax : v.ymax,
       ssaa: clamp(Math.round(s.ssaa) || 1, 1, 4),
       threads: clamp(Math.round(s.threads) || 1, 1, maxThreads()),
-      background: ['transparent', 'white', 'dark', 'theme'].includes(s.background) ? s.background : 'white',
+      background: ['document', 'transparent', 'white', 'dark', 'theme'].includes(s.background) ? s.background : 'document',
       showGrid: typeof s.showGrid === 'boolean' ? s.showGrid : state.showMajorGrid,
       showMinorGrid: typeof s.showMinorGrid === 'boolean' ? s.showMinorGrid : state.showMinorGrid,
       showAxes: typeof s.showAxes === 'boolean' ? s.showAxes : state.showAxes,
@@ -2713,9 +2818,16 @@
   }
   // ---------------------------------------------------------------- init
   function init() {
-    let theme = 'light';
-    try { theme = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) { /* ignore */ }
-    setTheme(theme);
+    // Follow the OS preference until the user picks a theme; the choice is then
+    // remembered per browser (upstream also defaults to the system theme).
+    let theme = null;
+    try { theme = localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
+    const storedTheme = theme === 'light' || theme === 'dark';
+    if (!storedTheme) {
+      theme = (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        ? 'dark' : 'light';
+    }
+    setTheme(theme, storedTheme);
     refreshThemeVars();
     bindToolbar();
     bindRelationList();
@@ -2728,6 +2840,7 @@
     bindConfirmDialog();
     bindSettingsDialog();
     bindGoToDialog();
+    bindColorsDialog();
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => resizeCanvas()).observe($('canvas-wrap'));
     } else {

@@ -1,4 +1,4 @@
-"""UI check for the upstream zoom model, Home and the Go To dialog (parity gap 4)."""
+"""UI check for the upstream zoom model, Home, the Go To dialog and the Colors dialog."""
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -129,6 +129,50 @@ def main():
         page.keyboard.press("Escape")
         page.wait_for_function("document.querySelector('#goto-modal').hidden", timeout=3000)
         assert page.evaluate("document.activeElement.id") == "menu-window", "focus did not return to the menu button"
+
+        # ---- Colors dialog: background/foreground are stored in the document and painted
+        page.click("#menu-graph")
+        page.wait_for_function("!document.querySelector('#menu-graph-pop').hidden", timeout=3000)
+        page.click("#menu-graph-pop .menu-item[data-command='colors']")
+        page.wait_for_function("!document.querySelector('#colors-modal').hidden", timeout=3000)
+        assert page.evaluate("document.activeElement.id") == "col-bg", "Colors did not focus the background colour"
+        page.fill("#col-bg-text", "#123456")
+        page.fill("#col-fg-text", "#ffcc00")
+        painted = page.evaluate("""() => {
+            const c = document.querySelector('#graph');
+            const g = c.getContext('2d');
+            const d = g.getImageData(0, 0, 4, 4).data;
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i] === 0x12 && d[i + 1] === 0x34 && d[i + 2] === 0x56) return true;
+            }
+            return false;
+        }""")
+        assert painted, "preview background did not change"
+        page.click("#colors-ok")
+        page.wait_for_function("document.querySelector('#colors-modal').hidden", timeout=3000)
+        page.wait_for_timeout(700)  # scheduleSave debounces the localStorage write
+        saved = page.evaluate("JSON.parse(localStorage.getItem('graphest.web.doc.v1') || 'null')")
+        assert saved and saved.get("background") == "#123456" and saved.get("foreground") == "#ffcc00", f"colours not stored in the document: {saved}"
+
+        # Cancel restores the colours that were in effect before the dialog opened
+        page.click("#menu-graph")
+        page.wait_for_function("!document.querySelector('#menu-graph-pop').hidden", timeout=3000)
+        page.click("#menu-graph-pop .menu-item[data-command='colors']")
+        page.wait_for_function("!document.querySelector('#colors-modal').hidden", timeout=3000)
+        page.fill("#col-bg-text", "#000000")
+        page.click("#colors-cancel")
+        page.wait_for_function("document.querySelector('#colors-modal').hidden", timeout=3000)
+        page.wait_for_timeout(600)
+        saved = page.evaluate("JSON.parse(localStorage.getItem('graphest.web.doc.v1') || 'null')")
+        assert saved and saved.get("background") == "#123456", f"cancel did not restore the background: {saved}"
+
+        # ---- the default theme follows prefers-color-scheme until the user picks one
+        ctx2 = browser.new_context(viewport={"width": 1200, "height": 800}, color_scheme="dark")
+        p2 = ctx2.new_page()
+        p2.goto(BASE, wait_until="networkidle", timeout=30000)
+        assert p2.eval_on_selector("html", "el => el.getAttribute('data-theme')") == "dark", "prefers-color-scheme dark was not followed"
+        p2.close()
+        ctx2.close()
 
         assert not console_errors, f"console errors: {console_errors}"
         assert not page_errors, f"page errors: {page_errors}"
