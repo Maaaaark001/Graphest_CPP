@@ -1316,6 +1316,62 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
             // acb_polylog takes (s, z).
             IVal s = arg(0), x = arg(1);
             if (s.def == DEF_NONE || x.def == DEF_NONE) return none_val();
+            // Li_s(x) for non-positive integer s is a rational function defined for
+            // every x != 1 (x = 1 is a pole); upstream's domain there is ne!(x, 1.0),
+            // so x > 1 must be drawn as well.  It is evaluated with tight double
+            // interval arithmetic: ball arithmetic collapses to NaN for (1-x)^k as
+            // soon as the box is close to 1.
+            {
+                long si = 0;
+                double xl = 0.0, xh = 0.0;
+                bounds_d(x.a.raw(), xl, xh);
+                if (is_exact_si(s.a.raw(), si) && si <= 0 && si >= -14 &&
+                    std::isfinite(xl) && std::isfinite(xh) && !contains_one(x.a)) {
+                    struct DIv { double lo, hi; };
+                    auto imul = [](DIv a, DIv b) {
+                        double p1 = a.lo * b.lo, p2 = a.lo * b.hi, p3 = a.hi * b.lo, p4 = a.hi * b.hi;
+                        return DIv{ std::nextafter(std::min(std::min(p1, p2), std::min(p3, p4)), -INFINITY),
+                                    std::nextafter(std::max(std::max(p1, p2), std::max(p3, p4)),  INFINITY) };
+                    };
+                    auto iadd = [](DIv a, DIv b) {
+                        return DIv{ std::nextafter(a.lo + b.lo, -INFINITY),
+                                    std::nextafter(a.hi + b.hi,  INFINITY) };
+                    };
+                    const unsigned long n = si == 0 ? 0UL : (unsigned long)(-si);
+                    const DIv X{xl, xh}, Den{1.0 - xh, 1.0 - xl};
+                    DIv Num{0.0, 0.0};
+                    if (si == 0) {
+                        Num = X;                                   // Li_0(x) = x/(1-x)
+                    } else {
+                        // Eulerian numbers A(n,k) for 0 <= k < n; A(0,0) = 1.
+                        std::vector<std::vector<long long>> A(n + 1, std::vector<long long>(n + 1, 0));
+                        A[0][0] = 1;
+                        for (unsigned long m = 1; m <= n; ++m)
+                            for (unsigned long k = 0; k < m; ++k)
+                                A[m][k] = (long long)(m - k) * (k > 0 ? A[m - 1][k - 1] : 0LL) + (long long)(k + 1) * A[m - 1][k];
+                        // Li_{-n}(x) = (sum_k A(n,k) x^{n-k}) / (1-x)^{n+1}
+                        DIv P{1.0, 1.0};
+                        for (unsigned long e = 1; e <= n; ++e) {
+                            P = imul(P, X);
+                            const long long a_nk = A[n][n - e];
+                            if (a_nk != 0) {
+                                double c = (double)a_nk, tlo = c * P.lo, thi = c * P.hi;
+                                if (c < 0.0) std::swap(tlo, thi);
+                                Num = iadd(Num, DIv{ std::nextafter(tlo, -INFINITY), std::nextafter(thi, INFINITY) });
+                            }
+                        }
+                    }
+                    DIv D{1.0, 1.0};
+                    for (unsigned long i = 0; i <= n; ++i) D = imul(D, Den);
+                    if (!(D.lo <= 0.0 && D.hi >= 0.0)) {
+                        double p1 = Num.lo / D.lo, p2 = Num.lo / D.hi, p3 = Num.hi / D.lo, p4 = Num.hi / D.hi;
+                        double rlo = std::nextafter(std::min(std::min(p1, p2), std::min(p3, p4)), -INFINITY);
+                        double rhi = std::nextafter(std::max(std::max(p1, p2), std::max(p3, p4)), INFINITY);
+                        if (std::isfinite(rlo) && std::isfinite(rhi))
+                            return make_val(make_interval(rlo, rhi), min_def(s.def, x.def));
+                    }
+                }
+            }
             // Li_s(x) has a branch cut on the real axis for x > 1.
             IVal xc; if (!clip_to_domain(x, -INFINITY, 1.0, xc)) return none_val();
             {
