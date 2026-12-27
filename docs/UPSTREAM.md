@@ -82,6 +82,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
+| 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 修复预览发虚：条带帧先 `clearRect` 再绘制（`drawImage` 是 source-over，透明像素不会擦掉放大后的 1/4 预览光晕）；预览改按设备像素分辨率渲染（上限 8 MP），mask 尺寸取自流帧的 `W/H`，高 DPI 下 1:1 显示。2× 屏上线宽从 6–8 设备像素降到 1–3。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | `Li(s,x)` 非正整数阶改为有理式 + 紧致 double 区间算术，画出 x > 1 的分支（`Li(-1,x)` 99.71%→99.90%）；全量 282 用例 33 逐像素一致、平均 99.129%。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 渐进式渲染：新增 `POST /api/render-stream`（NDJSON/chunked），先输出 1/4 分辨率预览帧，再按最多 8 条横向带输出全分辨率帧（参数/自由参数关系输出一帧全图），前端 `renderRelation`/`readRenderStream`/`paintRenderFrame` 随到随画；横向带与 `/api/render` 结果逐像素一致（测试覆盖）。新增 `docs/DIVERGENCES.md` 记录有意保留的差异（FLINT/Arb 替代 inari、`root()` 区间牛顿、条带流替代 Leaflet 瓦片等）。33 个 Python 测试 + Playwright UI 冒烟通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 特函数区间包络收紧：`ψ(x)`/`ψ(2,x)` 用分支单调性端点包络、`Li_s(x)`（s>0）单调端点包络、`Γ(a,x)` 取消非正整数 `a` 的提前退出；`root(...)` 改为系数精确性判定 + 二次判别式判空 + 区间牛顿/符号二分定位。282/282 渲染成功、33 逐像素一致、0 失败，平均 99.125%。 |
