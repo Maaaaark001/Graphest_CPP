@@ -67,7 +67,8 @@
   const state = {
     relations: [],
     view: { ...DEFAULT_VIEW },
-    showGrid: true,
+    showMajorGrid: true,
+    showMinorGrid: true,
     showAxes: true,
     theme: 'light',
     seq: 0,
@@ -94,12 +95,45 @@
     return parseFloat(v.toPrecision(6)).toString();
   }
 
-  function niceStep(raw) {
-    if (!(raw > 0) || !isFinite(raw)) return 1;
-    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-    const norm = raw / mag;
-    const n = norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10;
-    return n * mag;
+  // Grid tick labels are exact multiples of the interval, so print the whole
+  // decimal value (upstream renders BigNumberForGrid.toString() and swaps the
+  // hyphen for U+2212). BigNumberForGrid uses EXPONENTIAL_AT = 5, hence the
+  // 1e5 / 1e-4 thresholds.
+  function fmtTick(v, step) {
+    if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+    if (Math.abs(v) < 1e-12) return '0';
+    const a = Math.abs(v);
+    let s;
+    if (a >= 1e5 || a < 1e-4) {
+      s = a.toExponential(2).replace(/\.?0+e/, 'e').replace('e+', 'e');
+    } else {
+      const decimals = step > 0 && step < 1 ? Math.min(15, Math.ceil(-Math.log10(step)) + 1) : 0;
+      s = a.toFixed(decimals);
+      if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    }
+    return (v < 0 ? '−' : '') + s;
+  }
+
+  // Upstream suggestGridIntervals() (gridRenderer.ts:69-87): the minor
+  // interval is the smallest 1-2-5 decade step that is at least 20px wide and
+  // the major interval sits two steps further up that sequence (4x or 5x).
+  function gridIntervals(pxPerUnit) {
+    const widthPerPixel = 1 / pxPerUnit;
+    if (!(widthPerPixel > 0) || !isFinite(widthPerPixel)) return { step: 1, minor: null, skip: 0 };
+    const mantissas = [1, 2, 5];
+    const at = (level) => {
+      const e = Math.floor(level / 3);
+      return mantissas[level - 3 * e] * Math.pow(10, e);
+    };
+    let level = 3 * (Math.floor(Math.log10(widthPerPixel * 20)) - 1);
+    for (;;) {
+      const minor = at(level);
+      if (minor / widthPerPixel >= 20) {
+        const step = at(level + 2);
+        return { step, minor, skip: Math.round(step / minor) };
+      }
+      level++;
+    }
   }
 
   function sameView(a, b) {
@@ -247,8 +281,10 @@
     ctx.clearRect(0, 0, cssW, cssH);
     ctx.fillStyle = themeVars['--canvas-bg'] || '#ffffff';
     ctx.fillRect(0, 0, cssW, cssH);
-    if (state.showGrid || state.showAxes) {
-      drawGridAndAxes(ctx, cssW, cssH, state.view, themeVars, { scale: 1, showGrid: state.showGrid, showAxes: state.showAxes });
+    if (state.showMajorGrid || state.showMinorGrid || state.showAxes) {
+      drawGridAndAxes(ctx, cssW, cssH, state.view, themeVars, {
+        scale: 1, showMajorGrid: state.showMajorGrid, showMinorGrid: state.showMinorGrid, showAxes: state.showAxes,
+      });
     }
     for (const rel of state.relations) {
       // Progressive renders paint while status === 'rendering'.
@@ -263,7 +299,7 @@
 
   // Generic grid painter, reused by both the preview and the export.
   // g: target context, w/h: canvas pixel size, v: world bounds,
-  // colors: CSS-variable map, opts: {scale, showGrid, showAxes}.
+  // colors: CSS-variable map, opts: {scale, showMajorGrid, showMinorGrid, showAxes}.
   function drawGridAndAxes(g, w, h, v, colors, opts) {
     opts = opts || {};
     const scale = opts.scale || 1;
@@ -272,30 +308,35 @@
     const mapY = (y) => (v.ymax - y) / (v.ymax - v.ymin) * h;
     const pxPerUnitX = w / (v.xmax - v.xmin);
     const pxPerUnitY = h / (v.ymax - v.ymin);
-    const step = niceStep(80 / Math.min(pxPerUnitX, pxPerUnitY));
-    const minor = (step / 5) * Math.min(pxPerUnitX, pxPerUnitY) >= 13 * scale ? step / 5 : null;
+    const { step, minor, skip } = gridIntervals(Math.min(pxPerUnitX, pxPerUnitY));
+    const showMajor = opts.showMajorGrid !== false;
+    const showMinor = opts.showMinorGrid !== false;
     g.lineWidth = 1;
     g.font = fs(11) + 'px ' + MONO;
-    // minor grid
-    if (minor && opts.showGrid !== false) {
+    // Minor grid: dashed (upstream MINOR_GRID_LINE_DASH = [1, 1]) and skipping
+    // the lines that a major line already covers.
+    if (minor && showMinor) {
       g.strokeStyle = colors['--grid-minor'];
+      g.setLineDash([1 * scale, 1 * scale]);
       g.beginPath();
-      for (let x = Math.ceil(v.xmin / minor) * minor; x <= v.xmax + 1e-9; x += minor) {
-        const sx = Math.round(mapX(x)) + 0.5;
+      for (let i = Math.ceil(v.xmin / minor); i * minor <= v.xmax + 1e-9; i++) {
+        if (showMajor && i % skip === 0) continue;
+        const sx = Math.round(mapX(i * minor)) + 0.5;
         g.moveTo(sx, 0); g.lineTo(sx, h);
       }
-      for (let y = Math.ceil(v.ymin / minor) * minor; y <= v.ymax + 1e-9; y += minor) {
-        const sy = Math.round(mapY(y)) + 0.5;
+      for (let i = Math.ceil(v.ymin / minor); i * minor <= v.ymax + 1e-9; i++) {
+        if (showMajor && i % skip === 0) continue;
+        const sy = Math.round(mapY(i * minor)) + 0.5;
         g.moveTo(0, sy); g.lineTo(w, sy);
       }
       g.stroke();
+      g.setLineDash([]);
     }
     // major grid + tick values
-    g.strokeStyle = colors['--grid-major'];
-    g.beginPath();
     const xs = [], ys = [];
-    const showGrid = opts.showGrid !== false;
-    if (showGrid) {
+    if (showMajor) {
+      g.strokeStyle = colors['--grid-major'];
+      g.beginPath();
       for (let x = Math.ceil(v.xmin / step) * step; x <= v.xmax + 1e-9; x += step) {
         const sx = Math.round(mapX(x)) + 0.5;
         xs.push(x);
@@ -307,16 +348,20 @@
         g.moveTo(0, sy); g.lineTo(w, sy);
       }
       g.stroke();
+    } else if (opts.showAxes !== false) {
+      // Tick marks and labels still need their positions when the lines are hidden.
+      for (let x = Math.ceil(v.xmin / step) * step; x <= v.xmax + 1e-9; x += step) xs.push(x);
+      for (let y = Math.ceil(v.ymin / step) * step; y <= v.ymax + 1e-9; y += step) ys.push(y);
     }
-    if (!showGrid && opts.showAxes === false) {
+    if (opts.showAxes === false) {
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       return;
     }
-    drawAxes(g, w, h, v, colors, xs, ys, opts);
+    drawAxes(g, w, h, v, colors, xs, ys, opts, step);
   }
 
   // Generic axes + tick-label painter (preview and export share this).
-  function drawAxes(g, w, h, v, colors, xs, ys, opts) {
+  function drawAxes(g, w, h, v, colors, xs, ys, opts, step) {
     opts = opts || {};
     const scale = opts.scale || 1;
     const fs = (n) => Math.max(6, n * scale);
@@ -350,26 +395,24 @@
       g.textAlign = 'center'; g.textBaseline = 'top';
       g.fillText('y', axX + 9 * scale, 4 * scale);
     }
-    if (opts.showGrid !== false) {
-      // tick labels along both axes
-      g.font = fs(10.5) + 'px ' + MONO;
-      g.fillStyle = colors['--muted'];
-      g.textAlign = 'center';
-      const labelAbove = axY > h - 26 * scale; // axis pinned to bottom edge: labels above the line
-      for (const x of xs) {
-        const sx = mapX(x);
-        const ly = clamp(xIn ? axY + 6 * scale : (y0 < 0 ? 4 : h - 16 * scale), 4, h - 16 * scale);
-        g.textBaseline = labelAbove ? 'bottom' : 'top';
-        g.fillText(fmt(x), sx, xIn ? (labelAbove ? ly - 0 : ly) : ly);
-      }
-      g.textAlign = 'right';
-      const labelLeft = axX < 26 * scale;
-      for (const y of ys) {
-        const sy = mapY(y);
-        const lx = clamp(yIn ? axX - 6 * scale : (x0 < 0 ? w - 4 : 4), 16, w - 4);
-        g.textBaseline = 'middle';
-        g.fillText(fmt(y), yIn ? (labelLeft ? lx + 0 : lx) : lx, sy);
-      }
+    // tick labels along both axes
+    g.font = fs(10.5) + 'px ' + MONO;
+    g.fillStyle = colors['--muted'];
+    g.textAlign = 'center';
+    const labelAbove = axY > h - 26 * scale; // axis pinned to bottom edge: labels above the line
+    for (const x of xs) {
+      const sx = mapX(x);
+      const ly = clamp(xIn ? axY + 6 * scale : (y0 < 0 ? 4 : h - 16 * scale), 4, h - 16 * scale);
+      g.textBaseline = labelAbove ? 'bottom' : 'top';
+      g.fillText(fmtTick(x, step), sx, xIn ? (labelAbove ? ly - 0 : ly) : ly);
+    }
+    g.textAlign = 'right';
+    const labelLeft = axX < 26 * scale;
+    for (const y of ys) {
+      const sy = mapY(y);
+      const lx = clamp(yIn ? axX - 6 * scale : (x0 < 0 ? w - 4 : 4), 16, w - 4);
+      g.textBaseline = 'middle';
+      g.fillText(fmtTick(y, step), yIn ? (labelLeft ? lx + 0 : lx) : lx, sy);
     }
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   }
@@ -1332,6 +1375,7 @@
         case '-': case '_': zoomAt(cssW / 2, cssH / 2, 1 / ZOOM_FACTOR); break;
         case '0': resetView(); break;
         case 'g': case 'G': toggleGrid(); break;
+        case 'm': case 'M': toggleMinorGrid(); break;
         case 'a': case 'A': toggleAxes(); break;
         default: handled = false;
       }
@@ -1405,7 +1449,9 @@
     return {
       version: 1,
       theme: state.theme,
-      showGrid: state.showGrid,
+      showGrid: state.showMajorGrid,
+      showMajorGrid: state.showMajorGrid,
+      showMinorGrid: state.showMinorGrid,
       showAxes: state.showAxes,
       view: { ...state.view },
       relations: state.relations.map((r) => ({
@@ -1452,7 +1498,13 @@
     if (Array.isArray(data.view) && data.view.length === 4 && data.view.every((n) => typeof n === 'number' && isFinite(n))) {
       state.view = { xmin: data.view[0], xmax: data.view[1], ymin: data.view[2], ymax: data.view[3] };
     }
-    if (typeof data.showGrid === 'boolean') toggleGrid(data.showGrid);
+    if (typeof data.showMajorGrid === 'boolean') {
+      setGridToggle('major', data.showMajorGrid);
+    } else if (typeof data.showGrid === 'boolean') {
+      setGridToggle('major', data.showGrid);
+      setGridToggle('minor', data.showGrid);
+    }
+    if (typeof data.showMinorGrid === 'boolean') setGridToggle('minor', data.showMinorGrid);
     if (typeof data.showAxes === 'boolean') toggleAxes(data.showAxes);
     for (const rel of state.relations) { // abort anything still in flight for removed rows
       if (rel.controller) { rel.controller.abort(); rel.controller = null; }
@@ -1495,9 +1547,24 @@
   }
 
   // ---------------------------------------------------------------- toolbar
+  function setGridToggle(which, force) {
+    if (which === 'minor') {
+      state.showMinorGrid = typeof force === 'boolean' ? force : !state.showMinorGrid;
+      $('btn-grid-minor').setAttribute('aria-pressed', String(state.showMinorGrid));
+    } else {
+      state.showMajorGrid = typeof force === 'boolean' ? force : !state.showMajorGrid;
+      $('btn-grid').setAttribute('aria-pressed', String(state.showMajorGrid));
+    }
+  }
+
   function toggleGrid(force) {
-    state.showGrid = typeof force === 'boolean' ? force : !state.showGrid;
-    $('btn-grid').setAttribute('aria-pressed', String(state.showGrid));
+    setGridToggle('major', force);
+    drawScene();
+    scheduleSave();
+  }
+
+  function toggleMinorGrid(force) {
+    setGridToggle('minor', force);
     drawScene();
     scheduleSave();
   }
@@ -1523,6 +1590,7 @@
     $('btn-zoom-in').addEventListener('click', () => zoomAt(cssW / 2, cssH / 2, ZOOM_FACTOR));
     $('btn-zoom-out').addEventListener('click', () => zoomAt(cssW / 2, cssH / 2, 1 / ZOOM_FACTOR));
     $('btn-grid').addEventListener('click', () => toggleGrid());
+    $('btn-grid-minor').addEventListener('click', () => toggleMinorGrid());
     $('btn-axes').addEventListener('click', () => toggleAxes());
     $('btn-theme').addEventListener('click', () => setTheme(state.theme === 'dark' ? 'light' : 'dark'));
     $('btn-save').addEventListener('click', saveDoc);
@@ -1692,7 +1760,8 @@
       ssaa: clamp(Math.round(s.ssaa) || 1, 1, 4),
       threads: clamp(Math.round(s.threads) || 1, 1, maxThreads()),
       background: ['transparent', 'white', 'dark', 'theme'].includes(s.background) ? s.background : 'white',
-      showGrid: typeof s.showGrid === 'boolean' ? s.showGrid : state.showGrid,
+      showGrid: typeof s.showGrid === 'boolean' ? s.showGrid : state.showMajorGrid,
+      showMinorGrid: typeof s.showMinorGrid === 'boolean' ? s.showMinorGrid : state.showMinorGrid,
       showAxes: typeof s.showAxes === 'boolean' ? s.showAxes : state.showAxes,
     };
   }
@@ -1717,6 +1786,7 @@
     threadsSel.value = String(s.threads);
     $('ex-bg').value = s.background;
     $('ex-grid').checked = s.showGrid;
+    $('ex-minor-grid').checked = s.showMinorGrid;
     $('ex-axes').checked = s.showAxes;
     $('ex-pixels').textContent = (s.width * s.height).toLocaleString() + ' px';
     $('export-error').textContent = '';
@@ -1751,7 +1821,8 @@
       return null;
     }
     return { width, height, xmin, xmax, ymin, ymax, ssaa, threads, background: $('ex-bg').value,
-             showGrid: $('ex-grid').checked, showAxes: $('ex-axes').checked };
+             showGrid: $('ex-grid').checked, showMinorGrid: $('ex-minor-grid').checked,
+             showAxes: $('ex-axes').checked };
   }
 
   function updateExportButtons() {
@@ -1818,9 +1889,11 @@
       g.fillStyle = bgColor;
       g.fillRect(0, 0, W, H);
     }
-    if (settings.showGrid || settings.showAxes) {
+    if (settings.showGrid || settings.showMinorGrid || settings.showAxes) {
       drawGridAndAxes(g, W, H, { xmin: settings.xmin, xmax: settings.xmax, ymin: settings.ymin, ymax: settings.ymax },
-        exportColorsFor(settings.background), { scale, showGrid: settings.showGrid, showAxes: settings.showAxes });
+        exportColorsFor(settings.background), {
+          scale, showMajorGrid: settings.showGrid, showMinorGrid: settings.showMinorGrid, showAxes: settings.showAxes,
+        });
     }
     updateExportButtons();
     setExportProgress(0, rels.length, '正在渲染 0/' + rels.length + '…');

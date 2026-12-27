@@ -82,6 +82,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
+| 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 主/细网格独立开关与刻度标签：拆分 `showGrid` 为 `showMajorGrid`/`showMinorGrid`，工具栏新增「细网格」按钮（`#btn-grid-minor`，`aria-pressed`），画布键盘 `G` 主网格 / `M` 细网格 / `A` 坐标轴；细分网格按上游 1-2-5 间隔规则取 `suggestGridIntervals` 最小 20px 步长、虚线 1:1 并跳过主网格线；隐藏网格线时刻度仍可见；刻度标签改为精确小数（`fmtTick`，1e5/1e-4 指数阈值、U+2212 负号）；导出对话框新增「细分网格」复选框，文档快照持久化 `showMajorGrid`/`showMinorGrid`（旧 `showGrid` 回退为两者）。33 个 Python 测试 + 2095 项编辑器 JS 断言 + Playwright UI 冒烟通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 多图行内控件对齐上游：行可拖把手或 Alt+↑/↓ 重排（`state.relations` 顺序即绘制 z 序）；颜色支持 alpha（`#rgb/#rgba/#rrggbb/#rrggbbaa`、`rgb()/rgba()`，色板 + 不透明度滑块；改色只用缓存的 mask 重新着色，不重新渲染）；线宽改为 0–1000 数字输入，屏幕预览按上游规则钳到 3px、导出用真实值；行内编辑解析失败时保留输入并高亮。33 个 Python 测试 + 2095 项编辑器 JS 断言 + Playwright UI 冒烟通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 修复预览发虚：条带帧先 `clearRect` 再绘制（`drawImage` 是 source-over，透明像素不会擦掉放大后的 1/4 预览光晕）；预览改按设备像素分辨率渲染（上限 8 MP），mask 尺寸取自流帧的 `W/H`，高 DPI 下 1:1 显示。2× 屏上线宽从 6–8 设备像素降到 1–3。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | `Li(s,x)` 非正整数阶改为有理式 + 紧致 double 区间算术，画出 x > 1 的分支（`Li(-1,x)` 99.71%→99.90%）；全量 282 用例 33 逐像素一致、平均 99.129%。 |
