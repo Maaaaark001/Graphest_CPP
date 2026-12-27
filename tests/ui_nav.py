@@ -98,6 +98,40 @@ def main():
         cx, cy = center(page)
         assert level(page) == 6 and abs(cx) < 1e-9 and abs(cy) < 1e-9, "key 0 did not return Home"
 
+        # ---- pinch zoom on touch: two synthetic pointers spreading apart
+        box = page.locator("#graph").bounding_box()
+        gx, gy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.evaluate("""([cx, cy]) => {
+            const c = document.querySelector('#graph');
+            const mk = (type, id, x, y) => c.dispatchEvent(new PointerEvent(type, {
+                pointerId: id, pointerType: 'touch', clientX: x, clientY: y,
+                bubbles: true, isPrimary: id === 1 }));
+            mk('pointerdown', 1, cx - 40, cy);
+            mk('pointerdown', 2, cx + 40, cy);
+            mk('pointermove', 1, cx - 120, cy);
+            mk('pointermove', 2, cx + 120, cy);
+            mk('pointerup', 1, cx - 120, cy);
+            mk('pointerup', 2, cx + 120, cy);
+        }""", [gx, gy])
+        page.wait_for_timeout(150)
+        assert level(page) == 8, f"pinch did not zoom in by two levels: {level(page)}"
+        page.click("#btn-reset")
+        assert level(page) == 6, "Home did not restore the level after the pinch"
+
+        # ---- menu access keys: F10 opens the first menu, Alt+letter a named one
+        page.click("#graph")
+        page.keyboard.press("F10")
+        page.wait_for_function("!document.querySelector('#menu-file-pop').hidden", timeout=3000)
+        assert page.evaluate("document.activeElement.dataset.command") == "new", "F10 did not focus the first File item"
+        page.keyboard.press("Escape")
+        page.wait_for_function("document.querySelector('#menu-file-pop').hidden", timeout=3000)
+        assert page.evaluate("document.activeElement.id") == "menu-file", "Escape did not restore focus to the menu button"
+        page.keyboard.press("Alt+g")
+        page.wait_for_function("!document.querySelector('#menu-graph-pop').hidden", timeout=3000)
+        assert page.evaluate("document.activeElement.dataset.command") == "axes", "Alt+G did not focus the first Graph item"
+        page.keyboard.press("Escape")
+        page.wait_for_function("document.querySelector('#menu-graph-pop').hidden", timeout=3000)
+
         # ---- Go To dialog: menu, validation, focus trap, apply
         page.click("#menu-window")
         page.wait_for_function("!document.querySelector('#menu-window-pop').hidden", timeout=3000)

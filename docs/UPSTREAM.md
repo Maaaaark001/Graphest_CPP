@@ -82,6 +82,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
+| 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 菜单访问键与触控缩放对齐上游：F10 打开/关闭「文件」菜单并归还焦点，Alt+F/G/W/H 打开对应菜单（文本输入框内的 Alt+字母仍为符号快捷键，`MenuBar.tsx:239,342-347`）；画布支持双指触控捏合按整级缩放（以两指中点为中心，`bindCanvas`）；解析错误时输入框带「按 Enter 查看错误详情」提示（消息本身仍实时显示）；`tests/ui_nav.py` 覆盖捏合与菜单访问键，`tests/ui_editor.py` 覆盖错误提示。33 个 Python 测试 + 2099 项编辑器 JS 断言 + 四个 Playwright UI 检查通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 主题与颜色对话框对齐上游：界面默认跟随系统 `prefers-color-scheme`，手动切换后才持久化；新增「图形 > 颜色…」对话框（`#colors-modal`，背景与坐标轴/网格颜色，色板 + CSS 颜色文本），颜色存入文档 `background`/`foreground`，预览与默认导出（`graphColorMap`）共用；导出背景新增「文档配色」并设为默认；`tests/ui_nav.py` 覆盖颜色对话框与系统主题。33 个 Python 测试 + 2099 项编辑器 JS 断言 + 四个 Playwright UI 检查通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 归一化与 Alt 符号输入对齐上游：每条归一化规则循环执行到不再匹配（`normalize.ts:20-44`），文档解析时对关系做归一化（`asin(x)` → `sin⁻¹(x)`，含上游 `.graphest` 文件）；新增 Alt/Shift+Alt 符号快捷键（`RelationInput.tsx:552-554,600-660`，按 `e.code` 映射希腊字母/大写/标点，主输入框与行内编辑器均生效），输入框下方加提示行；`tests/ui_editor.py` 覆盖快捷键，`tests/ui_document.py` 覆盖载入归一化。33 个 Python 测试 + 2099 项编辑器 JS 断言 + 四个 Playwright UI 检查通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 缩放模型对齐上游：视图改为「中心 + 整数缩放级别」（1 坐标单位 = 2^level CSS 像素），级别钳制在 `MIN_ZOOM_LEVEL`/`MAX_ZOOM_LEVEL` 且受 `maxCoordinate` 限制；滚轮/按钮/键盘按整级缩放（Shift+按钮 3 级，Home 回到原点与级别 6），级别显示在状态栏，按钮到限时禁用；新增「窗口 > 转到…」对话框（`parseGoTo` 逐字段报错、`maxCoordinate` 范围校验、Enter 应用、Tab 陷阱、关闭后焦点回到菜单按钮）；新增 `tests/ui_nav.py`。33 个 Python 测试 + 2095 项编辑器 JS 断言 + 四个 Playwright UI 检查通过。 |

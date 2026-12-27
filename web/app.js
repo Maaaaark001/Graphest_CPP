@@ -859,6 +859,7 @@
     const box = $('parse-status');
     box.textContent = '';
     box.className = 'parse-status';
+    $('relation-input').title = '';
     if (!st || st.ok === null || st.ok === undefined) return;
     if (st.ok) {
       box.classList.add('ok');
@@ -873,6 +874,9 @@
       return;
     }
     box.classList.add('err');
+    // Upstream only reveals the details after Enter and shows this tooltip until
+    // then (RelationInput.tsx:580-585); we show the message live and keep the hint.
+    $('relation-input').title = '按 Enter 查看错误详情';
     const err = st.error || {};
     const msg = document.createElement('div');
     msg.className = 'err-msg';
@@ -1516,15 +1520,41 @@
 
   function bindCanvas() {
     let drag = null;
+    // Touch pointers are tracked so two of them can pinch-zoom (upstream's
+    // Leaflet map supports pinch zoom on touch).
+    const pointers = new Map();
+    let pinch = null;
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        drag = null; // a pinch replaces the pan
+        const pts = Array.from(pointers.values());
+        pinch = {
+          startDist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+          startLevel: currentZoomLevel(),
+        };
+        canvas.focus({ preventScroll: true });
+        return;
+      }
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       canvas.classList.add('dragging');
       canvas.focus({ preventScroll: true });
     });
     canvas.addEventListener('pointermove', (e) => {
       updateCursorReadout(e);
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size >= 2) {
+        const pts = Array.from(pointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const rect = canvas.getBoundingClientRect();
+        const mx = (pts[0].x + pts[1].x) / 2 - rect.left;
+        const my = (pts[0].y + pts[1].y) / 2 - rect.top;
+        const target = pinch.startLevel + Math.round(Math.log2(dist / pinch.startDist));
+        if (target !== currentZoomLevel()) setZoomLevel(target, mx, my);
+        return;
+      }
       if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
@@ -1532,6 +1562,8 @@
       panByPixels(dx, dy); // drag right => view moves left, content follows the cursor
     });
     const endDrag = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
       if (drag && e.pointerId === drag.id) drag = null;
       canvas.classList.remove('dragging');
     };
@@ -2363,6 +2395,20 @@
       if (openModalElement()) return; // the dialog owns the keyboard while it is open
       if (e.key === 'F1') { e.preventDefault(); openHelp('guide'); return; }
       if (e.key === 'F11') { e.preventDefault(); toggleFullscreen(); return; }
+      // Menu bar access keys (MenuBar.tsx:239,342-347): F10 toggles the first menu,
+      // Alt+letter opens the menu whose label has that underlined letter. Alt+letter
+      // inside a text entry stays with the editor (symbol shortcuts).
+      if (e.key === 'F10') {
+        e.preventDefault();
+        if (menuState.open) { const id = menuState.open; closeMenus(); $('menu-' + id).focus(); }
+        else openMenu('file', true);
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !isTextEntry(e.target)) {
+        const byKey = { KeyF: 'file', KeyG: 'graph', KeyW: 'window', KeyH: 'help' };
+        const id = byKey[e.code];
+        if (id) { e.preventDefault(); openMenu(id, true); return; }
+      }
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;

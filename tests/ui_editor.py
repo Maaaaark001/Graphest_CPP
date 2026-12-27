@@ -53,6 +53,7 @@ def main():
         page.wait_for_timeout(700)
         verr = page.locator(".rel-editor-deco .d-verr").count()
         assert verr >= 1, "parse-error decoration missing"
+        assert page.eval_on_selector(input_sel, "el => el.title") == "\u6309 Enter \u67e5\u770b\u9519\u8bef\u8be6\u60c5", "missing press-Enter error hint"
 
         # Clicking a palette button inserts the symbol at the caret.
         page.fill(input_sel, "")
