@@ -193,7 +193,7 @@
     cssW = w; cssH = h;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // bitmaps were sized for the old canvas; drop them so nothing is drawn misaligned
-    for (const rel of state.relations) rel.bitmap = null;
+    for (const rel of state.relations) { rel.bitmap = null; rel.mask = null; }
     drawScene();
     scheduleRender();
   }
@@ -509,7 +509,7 @@
     const img = await loadImage(base64ToBlob(frame.png));
     if (rel.controller !== ctrl || seq !== rel.renderSeq) return;
     if (!sameView(viewAtRequest, state.view)) return;
-    if (!rel.mask || !sameView(rel.tintBounds, viewAtRequest)) {
+    if (!rel.mask || !rel.bitmap || !sameView(rel.tintBounds, viewAtRequest)) {
       // First frame of this render: start from empty canvases at canvas size.
       rel.mask = document.createElement('canvas');
       rel.mask.width = Math.max(1, Math.round(cssW));
@@ -812,6 +812,7 @@
       rel.status = 'idle';
       rel.partial = false;
       rel.bitmap = null;
+      rel.mask = null;
       rel.source = null;
       rel.tintBounds = null;
     }
@@ -888,6 +889,7 @@
       const del = rel.el.querySelector('.del');
       if (del) del.setAttribute('aria-label', '删除关系 ' + next);
       rel.bitmap = null;
+      rel.mask = null;
       rel.source = null;
       rel.tintBounds = null;
       rel.partial = false;
