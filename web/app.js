@@ -47,16 +47,115 @@
   const DPR_CAP = 2;
   const EXPORT_RENDER_TIMEOUT_MS = 60000;  // export requests get their own, longer timeout
   const EXPORT_TIMEOUT_MS = 65000;
-  const EXPORT_CONCURRENCY = 2;     // parallel export renders, keeps the UI responsive
+  const EXPORT_CONCURRENCY_MAX = 4; // parallel export renders, capped to keep the UI responsive
   const EXPORT_SETTINGS_KEY = 'graphest.web.export.v1';
   const STORAGE_KEY = 'graphest.web.doc.v1';
   const THEME_KEY = 'graphest.web.theme';
+  const SETTINGS_KEY = 'graphest.web.settings.v1';
+  const DEFAULT_FILENAME = 'Untitled.graphest';
+  const HELP_URLS = {
+    guide: 'https://unageek.github.io/graphest/guide/',
+    releases: 'https://github.com/unageek/graphest/releases',
+    examples: 'https://github.com/unageek/graphest/blob/main/Examples.md',
+  };
   const MONO = 'ui-monospace, Cascadia Mono, Consolas, monospace';
+
+  // ---------------------------------------------------------------- settings
+  // Mirrors upstream common/settings.ts: cpuLimit (cores), memoryLimit (GB) and
+  // renderingParallelism (relations rendered at once; null means "default").
+  function systemInfo() {
+    const hc = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
+    // deviceMemory is Chrome's coarse (GB) estimate; browsers without it get a safe default.
+    const mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8;
+    return { logicalCores: clamp(Math.round(hc), 1, 64), memory: clamp(Math.round(mem), 1, 64) };
+  }
+
+  function defaultSettings() { return { cpuLimit: 4, memoryLimit: 2, renderingParallelism: null }; }
+
+  function maxRenderingParallelism() {
+    const si = systemInfo();
+    return Math.max(1, Math.min(si.logicalCores, si.memory));
+  }
+
+  function defaultRenderingParallelism() {
+    const si = systemInfo();
+    return Math.max(1, Math.min(si.logicalCores, Math.floor(si.memory / 2)));
+  }
+
+  // Applies the upstream zod schema: ints >= 1, each clamped to what this
+  // machine can do; anything invalid falls back to the default.
+  function sanitizeSettings(raw) {
+    const out = defaultSettings();
+    if (!raw || typeof raw !== 'object') return out;
+    const si = systemInfo();
+    if (typeof raw.cpuLimit === 'number' && isFinite(raw.cpuLimit)) {
+      out.cpuLimit = clamp(Math.round(raw.cpuLimit), 1, si.logicalCores);
+    }
+    if (typeof raw.memoryLimit === 'number' && isFinite(raw.memoryLimit)) {
+      out.memoryLimit = clamp(Math.round(raw.memoryLimit), 1, si.memory);
+    }
+    if (typeof raw.renderingParallelism === 'number' && isFinite(raw.renderingParallelism)) {
+      out.renderingParallelism = clamp(Math.round(raw.renderingParallelism), 1, maxRenderingParallelism());
+    }
+    return out;
+  }
+
+  let appSettings = { cpuLimit: 4, memoryLimit: 2, renderingParallelism: null };
+
+  function loadSettings() {
+    try {
+      appSettings = sanitizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'));
+    } catch (e) {
+      appSettings = defaultSettings();
+    }
+    return appSettings;
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings)); } catch (e) { /* ignore */ }
+  }
+
+  function renderingParallelism() {
+    return appSettings.renderingParallelism || defaultRenderingParallelism();
+  }
+
+  function exportConcurrency() {
+    return clamp(renderingParallelism(), 1, EXPORT_CONCURRENCY_MAX);
+  }
 
   // Backend accepts threads 1..32; stay well inside that and inside the CPU budget.
   function maxThreads() {
-    const hc = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
-    return clamp(Math.round(hc), 1, 8);
+    return clamp(Math.min(systemInfo().logicalCores, 8, appSettings.cpuLimit), 1, 32);
+  }
+
+  function previewThreads() { return Math.min(4, maxThreads()); }
+
+  function memoryLimitMb() { return clamp(Math.round(appSettings.memoryLimit) * 1024, 64, 65536); }
+
+  // Upstream reserves JOB_MEM_LIMIT (64 MiB) per running job, so the memory
+  // limit caps how many renders may be in flight; the CPU limit caps the same
+  // number of *active* jobs.
+  const JOB_MEM_LIMIT_MB = 64;
+
+  function renderConcurrency() {
+    const byMemory = Math.max(1, Math.floor(memoryLimitMb() / JOB_MEM_LIMIT_MB));
+    return clamp(Math.min(appSettings.cpuLimit, byMemory), 1, 16);
+  }
+
+  const renderSlots = { active: 0, waiters: [] };
+
+  function acquireRenderSlot() {
+    if (renderSlots.active < renderConcurrency()) {
+      renderSlots.active++;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => renderSlots.waiters.push(resolve));
+  }
+
+  function releaseRenderSlot() {
+    const next = renderSlots.waiters.shift();
+    if (next) next(); // hand the slot straight to the next waiter
+    else renderSlots.active = Math.max(0, renderSlots.active - 1);
   }
 
   // ---------------------------------------------------------------- dom state
@@ -71,6 +170,9 @@
     showMinorGrid: true,
     showAxes: true,
     theme: 'light',
+    highRes: true,
+    filename: null,
+    dirty: false,
     seq: 0,
     parse: { text: '', ok: false, type: null, error: null },
   };
@@ -519,6 +621,7 @@
     rel.error = null;
     updateRow(rel);
     updateRenderPill();
+    await acquireRenderSlot();
     let streamTimer = null;
     try {
       const res = await request(API.stream, {
@@ -531,7 +634,7 @@
           width: px.w,
           height: px.h,
           ssaa: 1,
-          threads: Math.min(4, maxThreads()), // previews use a modest thread budget; exports can raise it
+          threads: previewThreads(), // previews use a modest thread budget; exports can raise it
           timeout_ms: PREVIEW_RENDER_TIMEOUT_MS,
         },
       });
@@ -574,6 +677,7 @@
         : (err && err.message ? err.message : String(err));
     } finally {
       if (streamTimer) clearTimeout(streamTimer);
+      releaseRenderSlot();
     }
     updateRow(rel);
     updateRenderPill();
@@ -586,7 +690,9 @@
   function renderPixelSize() {
     const base = Math.max(1, cssW * cssH);
     const cap = 8 * 1024 * 1024;
-    let scale = Math.min(dpr || 1, 2);
+    // View > High resolution: render at the device resolution (up to 2x), the
+    // same retina factor upstream applies (retinaScale = highRes ? 2 : 1).
+    let scale = state.highRes ? Math.min(dpr || 1, 2) : 1;
     if (base * scale * scale > cap) scale = Math.sqrt(cap / base);
     scale = Math.max(1, scale);
     return { w: Math.max(1, Math.round(cssW * scale)), h: Math.max(1, Math.round(cssH * scale)) };
@@ -1446,21 +1552,61 @@
 
   // ---------------------------------------------------------------- document save / open / export
   function docSnapshot() {
+    const v = state.view;
+    const w = Math.max(1, cssW || 640);
+    const graphs = state.relations.map((r) => ({
+      color: r.color,
+      relation: r.relation,
+      show: r.visible,
+      thickness: r.thickness,
+    }));
+    const zl = Math.log2(w / (v.xmax - v.xmin));
     return {
+      // Upstream graphest schema (common/document.ts): writing these keys keeps
+      // the file openable in the desktop app, and they are read back when
+      // opening one of its .graphest files.
       version: 1,
+      background: themeVars['--canvas-bg'] || (state.theme === 'dark' ? '#0d1117' : '#ffffff'),
+      foreground: themeVars['--axis'] || (state.theme === 'dark' ? '#e6edf3' : '#000000'),
+      center: [(v.xmin + v.xmax) / 2, (v.ymin + v.ymax) / 2],
+      zoomLevel: isFinite(zl) ? Math.round(zl) : 6,
+      graphs,
+      // Our own extras (unknown keys are ignored upstream): exact bounds, theme
+      // and the view options that upstream stores outside the document.
       theme: state.theme,
       showGrid: state.showMajorGrid,
       showMajorGrid: state.showMajorGrid,
       showMinorGrid: state.showMinorGrid,
       showAxes: state.showAxes,
-      view: { ...state.view },
-      relations: state.relations.map((r) => ({
-        relation: r.relation,
-        color: r.color,
-        visible: r.visible,
-        thickness: r.thickness,
+      highRes: state.highRes,
+      view: { ...v },
+      relations: graphs.map((g) => ({
+        relation: g.relation, color: g.color, visible: g.show, thickness: g.thickness,
       })),
     };
+  }
+
+  // Upstream stores the viewport as a Leaflet-style center + zoom level, where
+  // 1 coordinate length = 2^zoomLevel pixels (common/constants.ts).
+  function viewFromCenterZoom(center, zoomLevel) {
+    const cx = Number(center[0]);
+    const cy = Number(center[1]);
+    const z = clamp(Math.round(Number(zoomLevel) || 0), -512, 511);
+    const w = Math.max(1, cssW || 640);
+    const h = Math.max(1, cssH || 480);
+    const sx = w / Math.pow(2, z);
+    const sy = h / Math.pow(2, z);
+    if (!isFinite(cx) || !isFinite(cy) || !(sx > 0) || !(sy > 0)) return null;
+    return { xmin: cx - sx / 2, xmax: cx + sx / 2, ymin: cy - sy / 2, ymax: cy + sy / 2 };
+  }
+
+  // Picks a theme from an upstream background colour (luminance threshold).
+  function themeFromBackground(bg) {
+    const m = /^#([0-9a-fA-F]{6})$/.exec(String(bg || ''));
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    return lum < 0.5 ? 'dark' : 'light';
   }
 
   function download(filename, blob) {
@@ -1476,8 +1622,10 @@
 
   function saveDoc() {
     try {
-      download('graphest-doc.json', new Blob([JSON.stringify(docSnapshot(), null, 2)], { type: 'application/json' }));
-      toast('文档已保存为 graphest-doc.json');
+      const name = state.filename || DEFAULT_FILENAME;
+      download(name, new Blob([JSON.stringify(docSnapshot(), null, 2)], { type: 'application/json' }));
+      toast('文档已保存为 ' + name);
+      setDirty(false);
     } catch (err) {
       toast('保存失败：' + (err && err.message ? err.message : String(err)));
     }
@@ -1489,14 +1637,25 @@
       try { data = JSON.parse(text); } catch (e) { data = null; }
       if (!data || typeof data !== 'object') { toast('打开失败：不是有效的文档 JSON'); return; }
       applyDoc(data);
-      toast('文档已打开');
+      state.filename = file.name || DEFAULT_FILENAME;
+      setDirty(false);
+      toast('已打开 ' + baseName(state.filename));
     }).catch((err) => { toast('打开失败：' + (err && err.message ? err.message : String(err))); });
   }
 
   function applyDoc(data) {
-    if (data.theme === 'light' || data.theme === 'dark') setTheme(data.theme);
+    if (data.theme === 'light' || data.theme === 'dark') {
+      setTheme(data.theme);
+    } else {
+      // Upstream files carry background/foreground instead of a theme name.
+      const inferred = themeFromBackground(data.background);
+      if (inferred) setTheme(inferred);
+    }
     if (Array.isArray(data.view) && data.view.length === 4 && data.view.every((n) => typeof n === 'number' && isFinite(n))) {
       state.view = { xmin: data.view[0], xmax: data.view[1], ymin: data.view[2], ymax: data.view[3] };
+    } else if (Array.isArray(data.center) && data.center.length === 2 && typeof data.zoomLevel === 'number') {
+      const v = viewFromCenterZoom(data.center, data.zoomLevel);
+      if (v) state.view = v;
     }
     if (typeof data.showMajorGrid === 'boolean') {
       setGridToggle('major', data.showMajorGrid);
@@ -1506,17 +1665,22 @@
     }
     if (typeof data.showMinorGrid === 'boolean') setGridToggle('minor', data.showMinorGrid);
     if (typeof data.showAxes === 'boolean') toggleAxes(data.showAxes);
+    if (typeof data.highRes === 'boolean') state.highRes = data.highRes;
     for (const rel of state.relations) { // abort anything still in flight for removed rows
       if (rel.controller) { rel.controller.abort(); rel.controller = null; }
     }
     $('relation-list').textContent = '';
     state.relations = [];
-    const rels = Array.isArray(data.relations) ? data.relations : [];
+    // Our own files list "relations"; upstream .graphest files list "graphs".
+    const rels = Array.isArray(data.relations) ? data.relations
+      : (Array.isArray(data.graphs) ? data.graphs : []);
     for (const r of rels) {
       if (!r || typeof r.relation !== 'string' || !r.relation.trim()) continue;
       addRelation(r.relation.trim(), validColor(r.color) ? r.color : nextColor());
       const rel = state.relations[state.relations.length - 1];
-      if (typeof r.visible === 'boolean') setVisibility(rel, r.visible);
+      const show = typeof r.visible === 'boolean' ? r.visible
+        : (typeof r.show === 'boolean' ? r.show : null);
+      if (show !== null) setVisibility(rel, show);
       if (typeof r.thickness === 'number' && isFinite(r.thickness)) {
         setThickness(rel, clamp(Math.round(r.thickness), 0, 1000));
       }
@@ -1524,10 +1688,12 @@
     drawScene();
     scheduleRender();
     updateCounts();
+    syncMenuChecks();
   }
 
   // ---------------------------------------------------------------- persistence
   function scheduleSave() {
+    markDirty();
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       saveTimer = null;
@@ -1547,6 +1713,446 @@
   }
 
   // ---------------------------------------------------------------- toolbar
+  // ---------------------------------------------------------------- document lifecycle
+  // Upstream shows the file name and an unsaved-edit marker in the title bar and
+  // asks before throwing away unsaved work; the same state drives #doc-title.
+  function baseName(path) {
+    const s = String(path || '');
+    const i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'));
+    return i >= 0 ? s.slice(i + 1) : s;
+  }
+
+  function updateDocTitle() {
+    const name = baseName(state.filename || DEFAULT_FILENAME);
+    const el = $('doc-title');
+    if (el) {
+      el.textContent = name + (state.dirty ? ' \u2022' : '');
+      el.title = (state.filename || DEFAULT_FILENAME) + (state.dirty ? '（有未保存的修改）' : '');
+      el.classList.toggle('dirty', !!state.dirty);
+    }
+    document.title = (state.dirty ? '\u25cf ' : '') + name + ' \u2014 Graphest';
+  }
+
+  function setDirty(dirty) {
+    state.dirty = !!dirty;
+    updateDocTitle();
+  }
+
+  function markDirty() {
+    if (!state.dirty) setDirty(true);
+  }
+
+  // ---------------------------------------------------------------- dialogs
+  // Shared plumbing for the four modal windows: focus restore, Escape, and a
+  // Tab trap so keyboard focus cannot wander into the page behind the dialog.
+  const MODAL_IDS = ['export-modal', 'settings-modal', 'name-modal', 'confirm-modal'];
+  let lastFocus = null;
+  let nameAction = null;
+  let confirmAction = null;
+
+  function openModal(el, focusSel) {
+    lastFocus = document.activeElement;
+    el.hidden = false;
+    const target = (focusSel && el.querySelector(focusSel)) || el.querySelector('.modal button, .modal input');
+    if (target && target.focus) target.focus();
+  }
+
+  function closeModal(el) {
+    if (!el || el.hidden) return;
+    el.hidden = true;
+    const back = lastFocus;
+    lastFocus = null;
+    if (back && back.focus && document.body.contains(back)) {
+      try { back.focus(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function trapTab(e, box) {
+    const items = Array.prototype.slice.call(box.querySelectorAll('button, [href], input, select, textarea'))
+      .filter((n) => !n.disabled && !n.hidden && n.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  function cancelModal(id) {
+    if (id === 'export-modal') closeExportDialog();
+    else if (id === 'settings-modal') closeSettingsDialog();
+    else if (id === 'name-modal') { closeModal($('name-modal')); nameAction = null; }
+    else if (id === 'confirm-modal') { closeModal($('confirm-modal')); confirmAction = null; }
+  }
+
+  function bindModalKeys() {
+    for (const id of MODAL_IDS) {
+      const el = $(id);
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelModal(id); }
+        else if (e.key === 'Tab') trapTab(e, el.querySelector('.modal'));
+      });
+    }
+  }
+
+  // --- save-as / rename
+  function openNameDialog(title, label, value, onOk) {
+    $('name-title').textContent = title;
+    $('name-label').textContent = label;
+    $('name-msg').textContent = '';
+    $('name-input').value = value || '';
+    nameAction = onOk;
+    openModal($('name-modal'), '#name-input');
+    $('name-input').select();
+  }
+
+  function confirmNameDialog() {
+    const raw = $('name-input').value.trim();
+    if (!raw) { $('name-msg').textContent = '文件名不能为空。'; return; }
+    const act = nameAction;
+    closeModal($('name-modal'));
+    nameAction = null;
+    if (act) act(raw);
+  }
+
+  function bindNameDialog() {
+    $('name-ok').addEventListener('click', confirmNameDialog);
+    $('name-cancel').addEventListener('click', () => cancelModal('name-modal'));
+    $('name-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); confirmNameDialog(); }
+    });
+    $('name-modal').addEventListener('click', (e) => { if (e.target === $('name-modal')) cancelModal('name-modal'); });
+  }
+
+  // --- unsaved-changes confirmation
+  function confirmDiscard(message, onConfirm) {
+    $('confirm-text').textContent = message;
+    confirmAction = onConfirm;
+    openModal($('confirm-modal'), '#confirm-cancel');
+  }
+
+  function bindConfirmDialog() {
+    $('confirm-ok').addEventListener('click', () => {
+      const act = confirmAction;
+      confirmAction = null;
+      closeModal($('confirm-modal'));
+      if (act) act();
+    });
+    $('confirm-cancel').addEventListener('click', () => cancelModal('confirm-modal'));
+    $('confirm-modal').addEventListener('click', (e) => { if (e.target === $('confirm-modal')) cancelModal('confirm-modal'); });
+  }
+
+  function unsavedGuard(message, action) {
+    if (state.dirty) confirmDiscard(message, action); else action();
+  }
+
+  // --- settings (upstream common/settings.ts)
+  function fillSettingsDialog() {
+    const si = systemInfo();
+    const cpu = $('set-cpu');
+    cpu.max = String(si.logicalCores);
+    cpu.value = String(appSettings.cpuLimit);
+    $('set-cpu-unit').textContent = '核（共 ' + si.logicalCores + ' 核）';
+    const mem = $('set-mem');
+    mem.max = String(si.memory);
+    mem.value = String(appSettings.memoryLimit);
+    const par = $('set-parallel');
+    par.max = String(maxRenderingParallelism());
+    par.value = String(renderingParallelism());
+    $('set-parallel-unit').textContent = '条（默认 ' + defaultRenderingParallelism() + '）';
+    $('settings-note').textContent = 'CPU 上限同时限制预览与导出的线程数；并行处理决定同时渲染多少条关系。'
+      + '预览渲染超时为 ' + Math.round(PREVIEW_RENDER_TIMEOUT_MS / 1000) + ' 秒，导出为 '
+      + Math.round(EXPORT_RENDER_TIMEOUT_MS / 1000) + ' 秒。';
+  }
+
+  function openSettingsDialog() {
+    fillSettingsDialog();
+    openModal($('settings-modal'), '#set-cpu');
+  }
+
+  function closeSettingsDialog() {
+    applySettingsDialog();
+    closeModal($('settings-modal'));
+  }
+
+  function applySettingsDialog() {
+    const si = systemInfo();
+    const cpu = clamp(Math.round(Number($('set-cpu').value)) || appSettings.cpuLimit, 1, si.logicalCores);
+    const mem = clamp(Math.round(Number($('set-mem').value)) || appSettings.memoryLimit, 1, si.memory);
+    const par = clamp(Math.round(Number($('set-parallel').value)) || renderingParallelism(), 1, maxRenderingParallelism());
+    if (cpu === appSettings.cpuLimit && mem === appSettings.memoryLimit && par === appSettings.renderingParallelism) return;
+    appSettings.cpuLimit = cpu;
+    appSettings.memoryLimit = mem;
+    appSettings.renderingParallelism = par;
+    saveSettings();
+    scheduleRender();
+  }
+
+  function bindSettingsDialog() {
+    $('settings-close').addEventListener('click', () => cancelModal('settings-modal'));
+    $('settings-modal').addEventListener('click', (e) => { if (e.target === $('settings-modal')) cancelModal('settings-modal'); });
+    for (const id of ['set-cpu', 'set-mem', 'set-parallel']) {
+      $(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); cancelModal('settings-modal'); }
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- menu bar
+  // Mirrors upstream renderer/MenuBar.tsx: File / Graph / Window / Help, with the
+  // same commands and accelerators, all keyboard reachable.
+  const menuState = { open: null };
+
+  function menuIds() {
+    return Array.prototype.map.call(document.querySelectorAll('.menu-btn'), (b) => b.id.replace('menu-', ''));
+  }
+
+  function closeMenus() {
+    if (!menuState.open) return;
+    const btn = $('menu-' + menuState.open);
+    const pop = $('menu-' + menuState.open + '-pop');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (pop) pop.hidden = true;
+    menuState.open = null;
+  }
+
+  function openMenu(id, focusFirst) {
+    closeMenus();
+    const btn = $('menu-' + id);
+    const pop = $('menu-' + id + '-pop');
+    if (!btn || !pop) return;
+    btn.setAttribute('aria-expanded', 'true');
+    pop.hidden = false;
+    menuState.open = id;
+    if (focusFirst) {
+      const first = pop.querySelector('.menu-item');
+      if (first) first.focus();
+    }
+  }
+
+  function stepMenu(dir) {
+    const ids = menuIds();
+    const i = ids.indexOf(menuState.open);
+    const next = ids[(i + dir + ids.length) % ids.length];
+    openMenu(next, true);
+  }
+
+  function runCommand(cmd) {
+    const fn = COMMANDS[cmd];
+    if (fn) fn();
+  }
+
+  function syncMenuChecks() {
+    const byCmd = {};
+    for (const el of document.querySelectorAll('.menu-item[data-command]')) byCmd[el.dataset.command] = el;
+    const check = (cmd, on) => { if (byCmd[cmd]) byCmd[cmd].setAttribute('aria-checked', String(!!on)); };
+    check('major', state.showMajorGrid);
+    check('minor', state.showMinorGrid);
+    check('axes', state.showAxes);
+    check('hires', state.highRes);
+    if (byCmd.abort) {
+      const busy = state.relations.some((r) => r.status === 'rendering');
+      byCmd.abort.setAttribute('aria-disabled', String(!busy));
+    }
+  }
+
+  function bindMenuBar() {
+    const nav = $('menubar');
+    for (const btn of nav.querySelectorAll('.menu-btn')) {
+      const id = btn.id.replace('menu-', '');
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (menuState.open === id) closeMenus(); else openMenu(id);
+      });
+      btn.addEventListener('mouseenter', () => { if (menuState.open && menuState.open !== id) openMenu(id); });
+      btn.addEventListener('keydown', (e) => {
+        const ids = menuIds();
+        const i = ids.indexOf(id);
+        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openMenu(id, true);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          const n = ids[(i + 1) % ids.length];
+          if (menuState.open) openMenu(n, true); else $('menu-' + n).focus();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const n = ids[(i - 1 + ids.length) % ids.length];
+          if (menuState.open) openMenu(n, true); else $('menu-' + n).focus();
+        } else if (e.key === 'Escape') {
+          closeMenus();
+        }
+      });
+    }
+
+    nav.addEventListener('click', (e) => {
+      const item = e.target.closest('.menu-item');
+      if (!item || item.getAttribute('aria-disabled') === 'true') return;
+      const cmd = item.dataset.command;
+      closeMenus();
+      runCommand(cmd);
+    });
+
+    nav.addEventListener('keydown', (e) => {
+      const item = e.target.closest('.menu-item');
+      if (!item) return;
+      const pop = item.closest('.menu-pop');
+      const items = Array.prototype.slice.call(pop.querySelectorAll('.menu-item'));
+      const i = items.indexOf(item);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stepMenu(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); stepMenu(-1); }
+      else if (e.key === 'Escape') {
+        e.preventDefault();
+        const id = menuState.open;
+        closeMenus();
+        if (id) $('menu-' + id).focus();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        item.click();
+      } else if (e.key === 'Tab') {
+        closeMenus();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (menuState.open && !e.target.closest('#menubar')) closeMenus();
+    });
+  }
+
+  // ---------------------------------------------------------------- commands
+  function toggleHighRes(force) {
+    state.highRes = typeof force === 'boolean' ? force : !state.highRes;
+    syncMenuChecks();
+    scheduleRender();
+    scheduleSave();
+  }
+
+  function newDocument() {
+    unsavedGuard('当前文档有未保存的修改，确定要新建吗？', () => {
+      applyDoc({
+        version: 1,
+        theme: state.theme,
+        showMajorGrid: true,
+        showMinorGrid: true,
+        showAxes: true,
+        view: { ...DEFAULT_VIEW },
+        relations: [{ relation: DEFAULT_RELATION, color: PALETTE[0], visible: true, thickness: 1 }],
+      });
+      state.filename = null;
+      setDirty(false);
+      toast('已新建文档');
+    });
+  }
+
+  function openDocument() {
+    unsavedGuard('当前文档有未保存的修改，确定要打开其他文档吗？', () => $('doc-file').click());
+  }
+
+  function saveDocumentAs() {
+    openNameDialog('另存为', '文件名', state.filename || DEFAULT_FILENAME, (name) => {
+      state.filename = /\.(graphest|json)$/i.test(name) ? name : name + '.graphest';
+      saveDoc();
+    });
+  }
+
+  function abortAll() {
+    let n = 0;
+    for (const rel of state.relations) {
+      if (rel.controller) { rel.controller.abort(); rel.controller = null; n++; }
+      if (rel.status === 'rendering') { rel.status = 'idle'; rel.partial = false; updateRow(rel); }
+    }
+    updateRenderPill();
+    syncMenuChecks();
+    if (n) toast('已中止 ' + n + ' 条计算');
+  }
+
+  function goOrigin() {
+    const v = state.view;
+    const cx = (v.xmin + v.xmax) / 2;
+    const cy = (v.ymin + v.ymax) / 2;
+    setViewRange({ xmin: v.xmin - cx, xmax: v.xmax - cx, ymin: v.ymin - cy, ymax: v.ymax - cy });
+    syncViewInputs();
+  }
+
+  function setViewRange(v) {
+    state.view = { xmin: v.xmin, xmax: v.xmax, ymin: v.ymin, ymax: v.ymax };
+    drawScene();
+    scheduleRender();
+    scheduleSave();
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => { /* denied by the browser */ });
+      }
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => { /* ignore */ });
+    }
+  }
+
+  function openHelp(kind) {
+    const url = HELP_URLS[kind] || HELP_URLS.guide;
+    window.open(url, '_blank', 'noopener');
+  }
+
+  const COMMANDS = {
+    new: newDocument,
+    open: openDocument,
+    save: saveDoc,
+    saveas: saveDocumentAs,
+    export: openExportDialog,
+    settings: openSettingsDialog,
+    axes: () => toggleAxes(),
+    major: () => toggleGrid(),
+    minor: () => toggleMinorGrid(),
+    hires: () => toggleHighRes(),
+    abort: abortAll,
+    fullscreen: toggleFullscreen,
+    guide: () => openHelp('guide'),
+    releases: () => openHelp('releases'),
+    examples: () => openHelp('examples'),
+  };
+
+  // ---------------------------------------------------------------- global keys
+  function isTextEntry(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
+  }
+
+  function openModalElement() {
+    for (const id of MODAL_IDS) {
+      const el = $(id);
+      if (el && !el.hidden) return el;
+    }
+    return null;
+  }
+
+  function bindGlobalKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (openModalElement()) return; // the dialog owns the keyboard while it is open
+      if (e.key === 'F1') { e.preventDefault(); openHelp('guide'); return; }
+      if (e.key === 'F11') { e.preventDefault(); toggleFullscreen(); return; }
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (k === 'n') { e.preventDefault(); newDocument(); }
+      else if (k === 'o') { e.preventDefault(); openDocument(); }
+      else if (k === 's') { e.preventDefault(); if (e.shiftKey) saveDocumentAs(); else saveDoc(); }
+      else if (k === 'e') { e.preventDefault(); openExportDialog(); }
+      else if (k === ',') { e.preventDefault(); openSettingsDialog(); }
+      else if (k === '.') { e.preventDefault(); abortAll(); }
+      else if (k === '1') { e.preventDefault(); toggleAxes(); }
+      else if (k === '2') { e.preventDefault(); toggleGrid(); }
+      else if (k === '3') { e.preventDefault(); toggleMinorGrid(); }
+    });
+  }
+
+
   function setGridToggle(which, force) {
     if (which === 'minor') {
       state.showMinorGrid = typeof force === 'boolean' ? force : !state.showMinorGrid;
@@ -1607,9 +2213,6 @@
     $('ex-close').addEventListener('click', closeExportDialog);
     $('export-modal').addEventListener('click', (e) => {
       if (e.target === $('export-modal')) closeExportDialog(); // backdrop click closes
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !$('export-modal').hidden) closeExportDialog();
     });
     for (const id of ['ex-width', 'ex-height', 'ex-xmin', 'ex-xmax', 'ex-ymin', 'ex-ymax', 'ex-ssaa', 'ex-threads']) {
       $(id).addEventListener('input', () => {
@@ -1845,13 +2448,12 @@
 
   function openExportDialog() {
     fillExportDialog();
-    $('export-modal').hidden = false;
-    $('ex-width').focus();
+    openModal($('export-modal'), '#ex-width');
   }
 
   function closeExportDialog() {
     if (exportRun.running) cancelExport();
-    $('export-modal').hidden = true;
+    closeModal($('export-modal'));
   }
 
   function cancelExport() {
@@ -1945,7 +2547,7 @@
     // limited concurrency so big exports never freeze the UI
     const queue = rels.map((rel, i) => () => renderOne(rel, i));
     const workers = [];
-    for (let w = 0; w < Math.min(EXPORT_CONCURRENCY, rels.length); w++) {
+    for (let w = 0; w < Math.min(exportConcurrency(), rels.length); w++) {
       workers.push((async () => {
         while (queue.length && !exportRun.aborted) {
           await queue.shift()();
@@ -1981,7 +2583,7 @@
       const name = 'graphest-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.png';
       download(name, blob);
       toast('已导出 ' + name + '（' + W + '×' + H + '）' + (warnings.length ? '，' + warnings.length + ' 条为超时部分结果' : ''));
-      $('export-modal').hidden = true;
+      closeModal($('export-modal'));
     }, 'image/png');
   }
   // ---------------------------------------------------------------- init
@@ -1994,6 +2596,12 @@
     bindRelationList();
     bindViewRange();
     bindCanvas();
+    bindMenuBar();
+    bindGlobalKeys();
+    bindModalKeys();
+    bindNameDialog();
+    bindConfirmDialog();
+    bindSettingsDialog();
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => resizeCanvas()).observe($('canvas-wrap'));
     } else {
@@ -2005,6 +2613,7 @@
     if (!restoreDoc()) addRelation(DEFAULT_RELATION, PALETTE[0]);
     updateCounts();
     updateRenderPill();
+    updateDocTitle();
     drawScene();
   }
 

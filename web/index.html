@@ -11,6 +11,47 @@
 </head>
 <body>
   <a class='skip-link' href='#graph'>跳到画布</a>
+  <nav class='menubar' id='menubar' role='menubar' aria-label='主菜单'>
+    <div class='menu'>
+      <button type='button' class='menu-btn' id='menu-file' role='menuitem' aria-haspopup='menu' aria-expanded='false' aria-controls='menu-file-pop'><u>文</u>件</button>
+      <div class='menu-pop' id='menu-file-pop' role='menu' aria-labelledby='menu-file' hidden>
+        <button type='button' class='menu-item' role='menuitem' data-command='new'><span>新建</span><kbd>Ctrl+N</kbd></button>
+        <button type='button' class='menu-item' role='menuitem' data-command='open'><span>打开…</span><kbd>Ctrl+O</kbd></button>
+        <div class='menu-sep' role='separator'></div>
+        <button type='button' class='menu-item' role='menuitem' data-command='save'><span>保存</span><kbd>Ctrl+S</kbd></button>
+        <button type='button' class='menu-item' role='menuitem' data-command='saveas'><span>另存为…</span><kbd>Ctrl+Shift+S</kbd></button>
+        <div class='menu-sep' role='separator'></div>
+        <button type='button' class='menu-item' role='menuitem' data-command='settings'><span>设置…</span><kbd>Ctrl+,</kbd></button>
+      </div>
+    </div>
+    <div class='menu'>
+      <button type='button' class='menu-btn' id='menu-graph' role='menuitem' aria-haspopup='menu' aria-expanded='false' aria-controls='menu-graph-pop'><u>图</u>形</button>
+      <div class='menu-pop' id='menu-graph-pop' role='menu' aria-labelledby='menu-graph' hidden>
+        <button type='button' class='menu-item' role='menuitemcheckbox' data-command='axes' aria-checked='true'><span><span class='check' aria-hidden='true'></span>显示坐标轴</span><kbd>Ctrl+1</kbd></button>
+        <button type='button' class='menu-item' role='menuitemcheckbox' data-command='major' aria-checked='true'><span><span class='check' aria-hidden='true'></span>显示主网格</span><kbd>Ctrl+2</kbd></button>
+        <button type='button' class='menu-item' role='menuitemcheckbox' data-command='minor' aria-checked='true'><span><span class='check' aria-hidden='true'></span>显示细分网格</span><kbd>Ctrl+3</kbd></button>
+        <div class='menu-sep' role='separator' id='menu-hires-sep'></div>
+        <button type='button' class='menu-item' role='menuitemcheckbox' id='menu-hires' data-command='hires' aria-checked='true'><span><span class='check' aria-hidden='true'></span>高分辨率</span></button>
+        <div class='menu-sep' role='separator'></div>
+        <button type='button' class='menu-item' id='menu-abort' role='menuitem' data-command='abort' aria-disabled='true'><span>中止作图</span><kbd>Ctrl+.</kbd></button>
+      </div>
+    </div>
+    <div class='menu'>
+      <button type='button' class='menu-btn' id='menu-window' role='menuitem' aria-haspopup='menu' aria-expanded='false' aria-controls='menu-window-pop'><u>窗</u>口</button>
+      <div class='menu-pop' id='menu-window-pop' role='menu' aria-labelledby='menu-window' hidden>
+        <button type='button' class='menu-item' role='menuitem' data-command='fullscreen'><span>切换全屏</span><kbd>F11</kbd></button>
+      </div>
+    </div>
+    <div class='menu'>
+      <button type='button' class='menu-btn' id='menu-help' role='menuitem' aria-haspopup='menu' aria-expanded='false' aria-controls='menu-help-pop'><u>帮</u>助</button>
+      <div class='menu-pop' id='menu-help-pop' role='menu' aria-labelledby='menu-help' hidden>
+        <button type='button' class='menu-item' role='menuitem' data-command='guide'><span>使用指南</span><kbd>F1</kbd></button>
+        <button type='button' class='menu-item' role='menuitem' data-command='releases'><span>版本说明</span></button>
+        <button type='button' class='menu-item' role='menuitem' data-command='examples'><span>示例关系</span></button>
+      </div>
+    </div>
+    <span class='doc-title' id='doc-title' aria-live='polite'></span>
+  </nav>
   <header class='toolbar'>
     <div class='brand'>
       <svg class='brand-mark' viewBox='0 0 24 24' aria-hidden='true'><path d='M3 17 L9 7 L13 13 L17 5 L21 17' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>
@@ -189,7 +230,60 @@
       </div>
     </div>
   </div>
-  <input type='file' id='doc-file' accept='application/json,.json' hidden>
+  <div class='modal-backdrop' id='settings-modal' hidden>
+    <div class='modal modal--settings' role='dialog' aria-modal='true' aria-labelledby='settings-title'>
+      <h2 id='settings-title'>设置</h2>
+      <div class='settings-grid'>
+        <h3 class='settings-heading' id='settings-graphing'>作图</h3>
+        <label class='settings-label' for='set-cpu'>CPU 上限：</label>
+        <div class='settings-input'>
+          <input id='set-cpu' type='number' min='1' step='1' inputmode='numeric' aria-describedby='settings-note'>
+          <span class='settings-unit' id='set-cpu-unit'>核</span>
+        </div>
+        <label class='settings-label' for='set-mem'>内存上限：</label>
+        <div class='settings-input'>
+          <input id='set-mem' type='number' min='1' step='1' inputmode='numeric'>
+          <span class='settings-unit'>GB</span>
+        </div>
+        <h3 class='settings-heading' id='settings-rendering'>渲染</h3>
+        <label class='settings-label' for='set-parallel'>并行处理：</label>
+        <div class='settings-input'>
+          <input id='set-parallel' type='number' min='1' step='1' inputmode='numeric'>
+          <span class='settings-unit' id='set-parallel-unit'>个</span>
+        </div>
+      </div>
+      <p class='settings-note' id='settings-note'></p>
+      <div class='modal-actions'>
+        <button type='button' class='ghost-btn' id='settings-close'>关闭</button>
+      </div>
+    </div>
+  </div>
+  <div class='modal-backdrop' id='name-modal' hidden>
+    <div class='modal modal--name' role='dialog' aria-modal='true' aria-labelledby='name-title'>
+      <h2 id='name-title'>另存为</h2>
+      <div class='modal-grid'>
+        <label class='modal-field modal-field--wide'><span id='name-label'>文件名</span>
+          <input id='name-input' type='text' spellcheck='false' autocomplete='off' aria-describedby='name-msg'>
+        </label>
+      </div>
+      <div class='modal-error' id='name-msg' role='alert'></div>
+      <div class='modal-actions'>
+        <button type='button' class='primary-btn' id='name-ok'>保存</button>
+        <button type='button' class='ghost-btn' id='name-cancel'>取消</button>
+      </div>
+    </div>
+  </div>
+  <div class='modal-backdrop' id='confirm-modal' hidden>
+    <div class='modal modal--name' role='dialog' aria-modal='true' aria-labelledby='confirm-title'>
+      <h2 id='confirm-title'>未保存的修改</h2>
+      <p class='settings-note' id='confirm-text'></p>
+      <div class='modal-actions'>
+        <button type='button' class='primary-btn' id='confirm-ok'>放弃修改</button>
+        <button type='button' class='ghost-btn' id='confirm-cancel'>取消</button>
+      </div>
+    </div>
+  </div>
+  <input type='file' id='doc-file' accept='.graphest,.json,application/json' hidden>
   <div class='sr-only' id='live-region' role='status' aria-live='polite'></div>
 </body>
 </html>
