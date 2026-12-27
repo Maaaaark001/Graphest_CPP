@@ -74,16 +74,19 @@ node --check web/app.js
 PYTHONIOENCODING=utf-8 python -m unittest discover -s tests -v
 ```
 
-当前测试：**30 个**（后端 API/静态托管/路径穿越/ctypes 桥/多线程/SSAA/客户端断开静默/作图质量回归/超时部分 PNG/服务端超时日志静默/Examples.md 全量 48 条回归/自由参数与复数/上游函数名覆盖 26 个 + CLI 4 个），全部通过，约 13 秒。`tests/data/examples_md.json` 是上游 `Examples.md` 的 48 条提取快照，可用 `python scripts/extract_examples_md.py` 在上游更新后重新生成。
+当前测试：**33 个**（后端 API/静态托管/路径穿越/ctypes 桥/多线程/SSAA/客户端断开静默/作图质量回归/超时部分 PNG/服务端超时日志静默/Examples.md 全量 48 条回归/自由参数与复数/上游函数名覆盖 26 个 + CLI 4 个），全部通过，约 13 秒。`tests/data/examples_md.json` 是上游 `Examples.md` 的 48 条提取快照，可用 `python scripts/extract_examples_md.py` 在上游更新后重新生成。
 
 可选的真实浏览器交互测试（需要系统 Python 3.13 + Playwright + Edge；本机已验证）：
 
 ```bash
 # 先启动 python run.py --port 8765
 /c/Users/Administrator/AppData/Local/Programs/Python/Python313/python.exe tests/ui_smoke.py http://127.0.0.1:8765/
+python.exe tests/ui_editor.py http://127.0.0.1:8765/
+python.exe tests/ui_document.py http://127.0.0.1:8765/
+python.exe tests/ui_nav.py http://127.0.0.1:8765/
 ```
 
-该脚本验证：默认关系渲染、网格/坐标轴开关确实改变画布、非法输入校验、回车添加、重新勾选显隐立即渲染、点击表达式行内编辑（Enter 提交 / Esc 取消）、示例下拉、删除关系、预览范围应用/重置、缩放重渲染、主题切换、JSON 保存、导出对话框（自定义 640×480、SSAA=2、多线程并校验 POST 请求体与 PNG 下载），以及无控制台/网络错误。另用 Playwright + axe 在 1440×900 与 390×844 下验证 **0 个 axe 违规**（截图见 `docs/screenshots/`）。
+该脚本验证：默认关系渲染、网格/坐标轴开关确实改变画布、非法输入校验、回车添加、重新勾选显隐立即渲染、点击表达式行内编辑（Enter 提交 / Esc 取消）、示例下拉、删除关系、预览范围应用/重置、缩放重渲染、主题切换、JSON 保存、导出对话框（自定义 640×480、SSAA=2、多线程并校验 POST 请求体与 PNG 下载），以及无控制台/网络错误。`tests/ui_editor.py` 覆盖行内编辑（装饰、错误高亮、Alt 符号），`tests/ui_document.py` 覆盖菜单栏/设置/文档生命周期，`tests/ui_nav.py` 覆盖缩放级别、Home 与「转到」对话框。另用 Playwright + axe 在 1440×900 与 390×844 下验证 **0 个 axe 违规**（截图见 `docs/screenshots/`）。
 
 ## 目录结构
 

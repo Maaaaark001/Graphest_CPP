@@ -81,9 +81,12 @@ Optional real-browser interaction test (requires system Python 3.13 + Playwright
 ```bash
 # first start: python run.py --port 8765
 /c/Users/Administrator/AppData/Local/Programs/Python/Python313/python.exe tests/ui_smoke.py http://127.0.0.1:8765/
+python.exe tests/ui_editor.py http://127.0.0.1:8765/
+python.exe tests/ui_document.py http://127.0.0.1:8765/
+python.exe tests/ui_nav.py http://127.0.0.1:8765/
 ```
 
-The script verifies: default relation rendering, grid/axes toggles visibly change the canvas, invalid input validation, Enter to add, re-checking visibility renders immediately, inline expression editing (Enter commit / Esc cancel), example dropdown, deleting a relation, applying/resetting preview bounds, zoom re-rendering, theme switching, JSON save, export dialog (custom 640×480, SSAA=2, multiple threads, checking the POST request body and PNG download), and no console/network errors. Playwright + axe also verified **0 axe violations** at 1440×900 and 390×844 (screenshots in `docs/screenshots/`).
+The script verifies: default relation rendering, grid/axes toggles visibly change the canvas, invalid input validation, Enter to add, re-checking visibility renders immediately, inline expression editing (Enter commit / Esc cancel), example dropdown, deleting a relation, applying/resetting preview bounds, zoom re-rendering, theme switching, JSON save, export dialog (custom 640×480, SSAA=2, multiple threads, checking the POST request body and PNG download), and no console/network errors. `tests/ui_editor.py` covers inline editing (decorations, error highlighting, Alt symbols), `tests/ui_document.py` the menu bar/settings/document lifecycle, and `tests/ui_nav.py` zoom levels, Home and the Go To dialog. Playwright + axe also verified **0 axe violations** at 1440×900 and 390×844 (screenshots in `docs/screenshots/`).
 
 ## Directory Structure
 

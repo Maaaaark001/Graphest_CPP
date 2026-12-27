@@ -43,7 +43,13 @@
   // the core can return its partial (timeout) image instead of an HTTP error.
   const PREVIEW_RENDER_TIMEOUT_MS = 12000;
   const PREVIEW_CLIENT_TIMEOUT_MS = 18000;
-  const ZOOM_FACTOR = 1.15;
+  // Upstream zoom model (common/constants.ts): at zoom level z one coordinate
+  // length spans 2^z CSS pixels, so the visible span is cssSize * 2^-z.
+  const LEAFLET_Z_OFFSET = 512;
+  const INITIAL_ZOOM_LEVEL = 6;
+  const MIN_ZOOM_LEVEL = -LEAFLET_Z_OFFSET;
+  const MAX_ZOOM_LEVEL = 1023 - LEAFLET_Z_OFFSET;
+  const MAX_PIXEL_COORDINATE = Math.pow(2, 53);
   const DPR_CAP = 2;
   const EXPORT_RENDER_TIMEOUT_MS = 60000;  // export requests get their own, longer timeout
   const EXPORT_TIMEOUT_MS = 65000;
@@ -1397,11 +1403,63 @@
   }
 
   // ---------------------------------------------------------------- view interaction
-  function resetView() {
-    state.view = { ...DEFAULT_VIEW };
+  // Upstream model (GraphView.tsx): zoom is a whole level, the view is a centre
+  // plus a level, and one coordinate length spans 2^level CSS pixels. Bounds
+  // stay the internal representation because the render API takes them.
+  function maxCoordinate(level) {
+    return MAX_PIXEL_COORDINATE * Math.pow(2, -level);
+  }
+
+  function currentZoomLevel() {
+    const span = state.view.xmax - state.view.xmin;
+    if (!(span > 0) || !(cssW > 0)) return INITIAL_ZOOM_LEVEL;
+    return clamp(Math.round(Math.log2(cssW / span)), MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL);
+  }
+
+  function viewForCenterLevel(cx, cy, level) {
+    const scale = Math.pow(2, -level);
+    const m = maxCoordinate(level);
+    const x = clamp(Number(cx) || 0, -m, m);
+    const y = clamp(Number(cy) || 0, -m, m);
+    const hw = cssW * scale / 2;
+    const hh = cssH * scale / 2;
+    return { xmin: x - hw, xmax: x + hw, ymin: y - hh, ymax: y + hh };
+  }
+
+  function applyView(view) {
+    if (!view || sameView(view, state.view)) return false;
+    state.view = view;
     drawScene();
     scheduleRender();
     scheduleSave();
+    return true;
+  }
+
+  // Zoom to an exact level keeping the world point under (px, py) in place.
+  function setZoomLevel(level, px, py) {
+    const lv = clamp(Math.round(level), MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL);
+    const ax = Number.isFinite(px) ? px : cssW / 2;
+    const ay = Number.isFinite(py) ? py : cssH / 2;
+    const wx = worldX(ax);
+    const wy = worldY(ay);
+    const scale = Math.pow(2, -lv);
+    return applyView(viewForCenterLevel(wx - (ax - cssW / 2) * scale, wy + (ay - cssH / 2) * scale, lv));
+  }
+
+  function zoomBy(delta, px, py) {
+    return setZoomLevel(currentZoomLevel() + delta, px, py);
+  }
+
+  // Home: centre on the origin at the initial zoom level (INITIAL_ZOOM_LEVEL).
+  function homeView() {
+    return applyView(viewForCenterLevel(0, 0, INITIAL_ZOOM_LEVEL));
+  }
+
+  function resetView() { return homeView(); }
+
+  function goTo(center, zoomLevel) {
+    const lv = clamp(Math.round(zoomLevel), MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL);
+    return applyView(viewForCenterLevel(center[0], center[1], lv));
   }
 
   function panByPixels(dx, dy) {
@@ -1412,24 +1470,6 @@
     v.ymin += wy; v.ymax += wy;
     drawScene();
     scheduleRender();
-  }
-
-  function zoomAt(px, py, factor) {
-    const v = state.view;
-    const w = v.xmax - v.xmin;
-    const h = v.ymax - v.ymin;
-    if (!(w > 0) || !(h > 0)) return;
-    const nw = w / factor;
-    const nh = h / factor;
-    const wx = worldX(px);
-    const wy = worldY(py);
-    v.xmin = wx - px / cssW * nw;
-    v.xmax = v.xmin + nw;
-    v.ymax = wy + py / cssH * nh;
-    v.ymin = v.ymax - nh;
-    drawScene();
-    scheduleRender();
-    scheduleSave();
   }
 
   function bindCanvas() {
@@ -1456,14 +1496,18 @@
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
     canvas.addEventListener('pointerleave', () => { $('cursor-readout').textContent = ''; });
-    canvas.addEventListener('dblclick', () => resetView());
+    canvas.addEventListener('dblclick', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      zoomBy(1, e.clientX - rect.left, e.clientY - rect.top);
+    });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
+      const dir = -Math.sign(e.deltaY);
+      if (!dir) return;
       const rect = canvas.getBoundingClientRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
-      const factor = Math.pow(ZOOM_FACTOR, -Math.sign(e.deltaY));
-      zoomAt(px, py, factor);
+      zoomBy(dir, px, py);
     }, { passive: false });
     canvas.addEventListener('keydown', (e) => {
       const v = state.view;
@@ -1477,8 +1521,8 @@
         case 'ArrowRight': panByPixels(-pxX, 0); break;
         case 'ArrowUp': panByPixels(0, pxY); break;
         case 'ArrowDown': panByPixels(0, -pxY); break;
-        case '+': case '=': zoomAt(cssW / 2, cssH / 2, ZOOM_FACTOR); break;
-        case '-': case '_': zoomAt(cssW / 2, cssH / 2, 1 / ZOOM_FACTOR); break;
+        case '+': case '=': zoomBy(1, cssW / 2, cssH / 2); break;
+        case '-': case '_': zoomBy(-1, cssW / 2, cssH / 2); break;
         case '0': resetView(); break;
         case 'g': case 'G': toggleGrid(); break;
         case 'm': case 'M': toggleMinorGrid(); break;
@@ -1492,7 +1536,10 @@
   // ---------------------------------------------------------------- readouts
   function updateViewReadout() {
     const v = state.view;
-    $('view-readout').textContent = 'x ∈ [' + fmt(v.xmin) + ', ' + fmt(v.xmax) + ']  y ∈ [' + fmt(v.ymin) + ', ' + fmt(v.ymax) + ']';
+    const lv = currentZoomLevel();
+    $('view-readout').textContent = 'x ∈ [' + fmt(v.xmin) + ', ' + fmt(v.xmax) + ']  y ∈ [' + fmt(v.ymin) + ', ' + fmt(v.ymax) + ']  缩放级别 = ' + lv;
+    $('btn-zoom-in').disabled = lv >= MAX_ZOOM_LEVEL;
+    $('btn-zoom-out').disabled = lv <= MIN_ZOOM_LEVEL;
   }
 
   function updateCursorReadout(e) {
@@ -1745,7 +1792,7 @@
   // ---------------------------------------------------------------- dialogs
   // Shared plumbing for the four modal windows: focus restore, Escape, and a
   // Tab trap so keyboard focus cannot wander into the page behind the dialog.
-  const MODAL_IDS = ['export-modal', 'settings-modal', 'name-modal', 'confirm-modal'];
+  const MODAL_IDS = ['export-modal', 'settings-modal', 'name-modal', 'confirm-modal', 'goto-modal'];
   let lastFocus = null;
   let nameAction = null;
   let confirmAction = null;
@@ -1782,6 +1829,7 @@
     else if (id === 'settings-modal') closeSettingsDialog();
     else if (id === 'name-modal') { closeModal($('name-modal')); nameAction = null; }
     else if (id === 'confirm-modal') { closeModal($('confirm-modal')); confirmAction = null; }
+    else if (id === 'goto-modal') closeModal($('goto-modal'));
   }
 
   function bindModalKeys() {
@@ -1898,6 +1946,70 @@
   }
 
   // ---------------------------------------------------------------- menu bar
+  // --- go to (upstream GoToDialog.tsx): x, y and zoom level, validated per field
+  const GOTO_NUMBER_RE = /^\s*[+-]?(\d+(\.\d*)?|\.\d+)([Ee][+-]?\d+)?\s*$/;
+  const GOTO_INTEGER_RE = /^\s*[+-]?\d+\s*$/;
+
+  function parseGoTo(xText, yText, zText) {
+    let z = null;
+    if (GOTO_INTEGER_RE.test(zText)) {
+      const n = Number(zText);
+      if (Number.isFinite(n) && n >= MIN_ZOOM_LEVEL && n <= MAX_ZOOM_LEVEL) z = n;
+    }
+    const parseCoord = (text) => {
+      if (!GOTO_NUMBER_RE.test(text) || !Number.isFinite(Number(text))) {
+        return { ok: null, err: '请输入数字。' };
+      }
+      const n = Number(text);
+      if (z !== null) {
+        const m = maxCoordinate(z);
+        if (n < -m || n > m) return { ok: null, err: '请输入 ' + (-m) + ' 到 ' + m + ' 之间的数。' };
+      }
+      return { ok: n, err: null };
+    };
+    return {
+      x: parseCoord(xText),
+      y: parseCoord(yText),
+      z: { ok: z, err: z === null ? '请输入 ' + MIN_ZOOM_LEVEL + ' 到 ' + MAX_ZOOM_LEVEL + ' 之间的整数。' : null },
+    };
+  }
+
+  function updateGoToDialog() {
+    const p = parseGoTo($('goto-x').value, $('goto-y').value, $('goto-z').value);
+    $('goto-x-err').textContent = p.x.err || '';
+    $('goto-y-err').textContent = p.y.err || '';
+    $('goto-z-err').textContent = p.z.err || '';
+    $('goto-ok').disabled = !!(p.x.err || p.y.err || p.z.err);
+    return p;
+  }
+
+  function openGoToDialog() {
+    $('goto-x').value = String((state.view.xmin + state.view.xmax) / 2);
+    $('goto-y').value = String((state.view.ymin + state.view.ymax) / 2);
+    $('goto-z').value = String(currentZoomLevel());
+    updateGoToDialog();
+    openModal($('goto-modal'), '#goto-x');
+  }
+
+  function applyGoToDialog() {
+    const p = updateGoToDialog();
+    if (p.x.err || p.y.err || p.z.err) return;
+    closeModal($('goto-modal'));
+    goTo([p.x.ok, p.y.ok], p.z.ok);
+  }
+
+  function bindGoToDialog() {
+    for (const id of ['goto-x', 'goto-y', 'goto-z']) $(id).addEventListener('input', updateGoToDialog);
+    $('goto-ok').addEventListener('click', applyGoToDialog);
+    $('goto-cancel').addEventListener('click', () => closeModal($('goto-modal')));
+    $('goto-modal').addEventListener('click', (e) => { if (e.target === $('goto-modal')) closeModal($('goto-modal')); });
+    for (const id of ['goto-x', 'goto-y', 'goto-z']) {
+      $(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); applyGoToDialog(); }
+      });
+    }
+  }
+
   // Mirrors upstream renderer/MenuBar.tsx: File / Graph / Window / Help, with the
   // same commands and accelerators, all keyboard reachable.
   const menuState = { open: null };
@@ -1988,7 +2100,11 @@
       const item = e.target.closest('.menu-item');
       if (!item || item.getAttribute('aria-disabled') === 'true') return;
       const cmd = item.dataset.command;
+      const openId = menuState.open;
       closeMenus();
+      // Return focus to the menu button before the command runs so a dialog it
+      // opens restores focus there on close, not to a hidden item.
+      if (openId) { const b = $('menu-' + openId); if (b) b.focus(); }
       runCommand(cmd);
     });
 
@@ -2111,6 +2227,7 @@
     minor: () => toggleMinorGrid(),
     hires: () => toggleHighRes(),
     abort: abortAll,
+    goto: openGoToDialog,
     fullscreen: toggleFullscreen,
     guide: () => openHelp('guide'),
     releases: () => openHelp('releases'),
@@ -2193,8 +2310,8 @@
       renderEditor();
     });
     $('btn-reset').addEventListener('click', resetView);
-    $('btn-zoom-in').addEventListener('click', () => zoomAt(cssW / 2, cssH / 2, ZOOM_FACTOR));
-    $('btn-zoom-out').addEventListener('click', () => zoomAt(cssW / 2, cssH / 2, 1 / ZOOM_FACTOR));
+    $('btn-zoom-in').addEventListener('click', (e) => zoomBy(e.shiftKey ? 3 : 1, cssW / 2, cssH / 2));
+    $('btn-zoom-out').addEventListener('click', (e) => zoomBy(e.shiftKey ? -3 : -1, cssW / 2, cssH / 2));
     $('btn-grid').addEventListener('click', () => toggleGrid());
     $('btn-grid-minor').addEventListener('click', () => toggleMinorGrid());
     $('btn-axes').addEventListener('click', () => toggleAxes());
@@ -2602,6 +2719,7 @@
     bindNameDialog();
     bindConfirmDialog();
     bindSettingsDialog();
+    bindGoToDialog();
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => resizeCanvas()).observe($('canvas-wrap'));
     } else {
@@ -2610,7 +2728,7 @@
     resizeCanvas();
     loadExamples();
     checkHealth();
-    if (!restoreDoc()) addRelation(DEFAULT_RELATION, PALETTE[0]);
+    if (!restoreDoc()) { addRelation(DEFAULT_RELATION, PALETTE[0]); homeView(); }
     updateCounts();
     updateRenderPill();
     updateDocTitle();

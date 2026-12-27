@@ -39,6 +39,8 @@
     <div class='menu'>
       <button type='button' class='menu-btn' id='menu-window' role='menuitem' aria-haspopup='menu' aria-expanded='false' aria-controls='menu-window-pop'><u>窗</u>口</button>
       <div class='menu-pop' id='menu-window-pop' role='menu' aria-labelledby='menu-window' hidden>
+        <button type='button' class='menu-item' role='menuitem' data-command='goto'><span>转到…</span></button>
+        <div class='menu-sep' role='separator'></div>
         <button type='button' class='menu-item' role='menuitem' data-command='fullscreen'><span>切换全屏</span><kbd>F11</kbd></button>
       </div>
     </div>
@@ -68,7 +70,7 @@
         <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M2 3h12M2 8h12M2 13h12' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round'/></svg><span class='rail-toggle-text'>关系栏</span>
       </button>
       <span class='tool-sep' aria-hidden='true'></span>
-      <button type='button' class='tool-btn' id='btn-reset' title='重置视图到 [-10, 10] × [-10, 10]' aria-label='重置视图'>
+      <button type='button' class='tool-btn' id='btn-reset' title='回到原点并重置缩放级别（缩放级别 6）' aria-label='回到原点'>
         <svg viewBox='0 0 16 16' aria-hidden='true'><path d='M8 2v12M2 8h12' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linecap='round'/><circle cx='8' cy='8' r='4.4' fill='none' stroke='currentColor' stroke-width='1.3'/></svg><span>重置</span>
       </button>
       <button type='button' class='tool-btn' id='btn-zoom-in' title='放大（视图中心）' aria-label='放大'>
@@ -255,6 +257,29 @@
       <p class='settings-note' id='settings-note'></p>
       <div class='modal-actions'>
         <button type='button' class='ghost-btn' id='settings-close'>关闭</button>
+      </div>
+    </div>
+  </div>
+  <div class='modal-backdrop' id='goto-modal' hidden>
+    <div class='modal modal--name' role='dialog' aria-modal='true' aria-labelledby='goto-title'>
+      <h2 id='goto-title'>转到</h2>
+      <div class='modal-grid'>
+        <label class='modal-field'><span>x</span>
+          <input id='goto-x' type='text' inputmode='decimal' spellcheck='false' autocomplete='off' aria-describedby='goto-x-err'>
+          <span class='field-err' id='goto-x-err' role='alert'></span>
+        </label>
+        <label class='modal-field'><span>y</span>
+          <input id='goto-y' type='text' inputmode='decimal' spellcheck='false' autocomplete='off' aria-describedby='goto-y-err'>
+          <span class='field-err' id='goto-y-err' role='alert'></span>
+        </label>
+        <label class='modal-field'><span>缩放级别</span>
+          <input id='goto-z' type='text' inputmode='numeric' spellcheck='false' autocomplete='off' aria-describedby='goto-z-err'>
+          <span class='field-err' id='goto-z-err' role='alert'></span>
+        </label>
+      </div>
+      <div class='modal-actions'>
+        <button type='button' class='primary-btn' id='goto-ok'>转到</button>
+        <button type='button' class='ghost-btn' id='goto-cancel'>取消</button>
       </div>
     </div>
   </div>
