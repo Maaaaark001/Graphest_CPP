@@ -1474,6 +1474,35 @@ IVal eval_real_uncached(const Expr &e, const Args &args) {
             arb_sub(disc.raw(), t1.raw(), t2.raw(), PREC);
             if (arb_valid(disc.raw()) && arb_is_negative(disc.raw())) return none_val();
         }
+        if (!all_exact && deg == 3 && cands.empty()) {
+            // Cubic family: a strictly negative discriminant means every member of
+            // the coefficient family has exactly one real root, so k >= 2 has no
+            // root at all.  Without this test the whole line stays uncertain.
+            Arb a = cs[3], b = cs[2], c = cs[1], d = cs[0];
+            Arb t, t2, disc;
+            arb_mul(t.raw(), a.raw(), b.raw(), PREC);
+            arb_mul(t.raw(), t.raw(), c.raw(), PREC);
+            arb_mul(t.raw(), t.raw(), d.raw(), PREC);
+            arb_mul_si(disc.raw(), t.raw(), 18, PREC);
+            arb_pow_ui(t.raw(), b.raw(), 3, PREC);
+            arb_mul(t.raw(), t.raw(), d.raw(), PREC);
+            arb_mul_si(t.raw(), t.raw(), -4, PREC);
+            arb_add(disc.raw(), disc.raw(), t.raw(), PREC);
+            arb_mul(t.raw(), b.raw(), b.raw(), PREC);
+            arb_mul(t2.raw(), c.raw(), c.raw(), PREC);
+            arb_mul(t.raw(), t.raw(), t2.raw(), PREC);
+            arb_add(disc.raw(), disc.raw(), t.raw(), PREC);
+            arb_pow_ui(t.raw(), c.raw(), 3, PREC);
+            arb_mul(t.raw(), t.raw(), a.raw(), PREC);
+            arb_mul_si(t.raw(), t.raw(), -4, PREC);
+            arb_add(disc.raw(), disc.raw(), t.raw(), PREC);
+            arb_mul(t.raw(), a.raw(), a.raw(), PREC);
+            arb_mul(t2.raw(), d.raw(), d.raw(), PREC);
+            arb_mul(t.raw(), t.raw(), t2.raw(), PREC);
+            arb_mul_si(t.raw(), t.raw(), -27, PREC);
+            arb_add(disc.raw(), disc.raw(), t.raw(), PREC);
+            if (arb_valid(disc.raw()) && arb_is_negative(disc.raw())) return none_val();
+        }
         if (cands.empty()) return all_exact ? none_val() : partial_entire();
         if (all_exact) {
             if (!arb_is_finite(cands[0].raw())) return partial_entire();
