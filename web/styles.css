@@ -221,10 +221,31 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-
 }
 .vis input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .thickness {
-  flex: 0 0 auto; height: 24px; padding: 0 2px;
+  flex: 0 0 auto; width: 44px; height: 24px; padding: 0 3px;
   border: 1px solid var(--hairline); border-radius: 6px;
-  background: var(--bg); font-size: 11.5px;
+  background: var(--bg); font-size: 11.5px; text-align: center;
+  -moz-appearance: textfield;
 }
+.thickness::-webkit-inner-spin-button,
+.thickness::-webkit-outer-spin-button { opacity: 0.5; height: 16px; }
+.thickness.invalid, .rel-edit.invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px var(--danger-soft, rgba(220, 38, 38, 0.18));
+}
+.rel-grip {
+  flex: 0 0 auto; width: 14px; height: 24px; border-radius: 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--faint); cursor: grab; touch-action: none;
+}
+.rel-grip:hover { background: var(--surface-2); color: var(--ink); }
+.rel-grip:active { cursor: grabbing; }
+.rel-grip svg { width: 8px; height: 14px; display: block; }
+.rel.dragging { opacity: 0.5; }
+.rel.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.rel.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.alpha { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.alpha input[type='range'] { width: 56px; height: 14px; accent-color: var(--accent); margin: 0; }
+.alpha-val { font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; }
 .icon-btn {
   flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px;
   display: inline-flex; align-items: center; justify-content: center;

@@ -82,6 +82,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
+| 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 多图行内控件对齐上游：行可拖把手或 Alt+↑/↓ 重排（`state.relations` 顺序即绘制 z 序）；颜色支持 alpha（`#rgb/#rgba/#rrggbb/#rrggbbaa`、`rgb()/rgba()`，色板 + 不透明度滑块；改色只用缓存的 mask 重新着色，不重新渲染）；线宽改为 0–1000 数字输入，屏幕预览按上游规则钳到 3px、导出用真实值；行内编辑解析失败时保留输入并高亮。33 个 Python 测试 + 2095 项编辑器 JS 断言 + Playwright UI 冒烟通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 修复预览发虚：条带帧先 `clearRect` 再绘制（`drawImage` 是 source-over，透明像素不会擦掉放大后的 1/4 预览光晕）；预览改按设备像素分辨率渲染（上限 8 MP），mask 尺寸取自流帧的 `W/H`，高 DPI 下 1:1 显示。2× 屏上线宽从 6–8 设备像素降到 1–3。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | `Li(s,x)` 非正整数阶改为有理式 + 紧致 double 区间算术，画出 x > 1 的分支（`Li(-1,x)` 99.71%→99.90%）；全量 282 用例 33 逐像素一致、平均 99.129%。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 渐进式渲染：新增 `POST /api/render-stream`（NDJSON/chunked），先输出 1/4 分辨率预览帧，再按最多 8 条横向带输出全分辨率帧（参数/自由参数关系输出一帧全图），前端 `renderRelation`/`readRenderStream`/`paintRenderFrame` 随到随画；横向带与 `/api/render` 结果逐像素一致（测试覆盖）。新增 `docs/DIVERGENCES.md` 记录有意保留的差异（FLINT/Arb 替代 inari、`root()` 区间牛顿、条带流替代 Leaflet 瓦片等）。33 个 Python 测试 + Playwright UI 冒烟通过。 |

@@ -95,6 +95,73 @@ def main():
         page.wait_for_function("!document.querySelector('#relation-list > li:first-child .rel-edit')", timeout=5000)
         assert page.locator("#relation-list > li:first-child .rel-text").inner_text() == "y = cos(x)"
 
+        # Row controls: pen thickness 0..1000 with validation, opacity, and
+        # reordering by drag handle / Alt+Arrow. None of these re-render.
+        def doc():
+            return json.loads(page.evaluate("localStorage.getItem('graphest.web.doc.v1') || '{}'"))
+
+        def settle():
+            page.wait_for_timeout(700)  # document save is debounced by 400 ms
+
+        def row_texts():
+            return page.eval_on_selector_all("#relation-list > li .rel-text", "els => els.map(e => e.textContent)")
+
+        def set_pen(nth, value):
+            sel = "#relation-list > li:nth-child(%d) .thickness" % nth
+            page.fill(sel, value)
+            page.press(sel, "Tab")
+            settle()
+            return sel
+
+        renders_before = len(export_requests)
+        order = row_texts()
+        assert order == ["y = cos(x)", "x^2 + y^2 = 25"], order
+        set_pen(1, "7")
+        assert doc()["relations"][0]["thickness"] == 7, doc()["relations"][0]
+        sel = set_pen(1, "5000")
+        assert "invalid" in page.get_attribute(sel, "class"), "out-of-range pen value was accepted"
+        assert page.get_attribute(sel, "aria-invalid") == "true"
+        assert doc()["relations"][0]["thickness"] == 7, "invalid pen value leaked into the document"
+        set_pen(1, "0")
+        assert doc()["relations"][0]["thickness"] == 0, doc()["relations"][0]
+        set_pen(1, "1000")
+        assert doc()["relations"][0]["thickness"] == 1000
+        set_pen(1, "1")
+        assert doc()["relations"][0]["thickness"] == 1
+
+        # Opacity is part of the colour string (rgba), and re-tinting is local.
+        page.eval_on_selector("#relation-list > li:first-child .swatch input",
+                              "el => { el.value = '#112233'; el.dispatchEvent(new Event('change', { bubbles: true })); }")
+        page.eval_on_selector("#relation-list > li:first-child .alpha input",
+                              "el => { el.value = '50'; el.dispatchEvent(new Event('change', { bubbles: true })); }")
+        settle()
+        color = doc()["relations"][0]["color"]
+        assert color.startswith("rgba(17, 34, 51, 0.5"), color
+        assert page.eval_on_selector("#relation-list > li:first-child .alpha-val", "el => el.textContent") == "50%"
+
+        # Drag the first handle onto the bottom half of the second row.
+        g0 = page.locator("#relation-list > li .rel-grip").nth(0)
+        b0 = g0.bounding_box()
+        b1 = page.locator("#relation-list > li").nth(1).bounding_box()
+        page.mouse.move(b0["x"] + b0["width"] / 2, b0["y"] + b0["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(b1["x"] + 40, b1["y"] + b1["height"] / 2, steps=6)
+        page.mouse.move(b1["x"] + 40, b1["y"] + b1["height"] - 3, steps=6)
+        page.wait_for_timeout(150)
+        page.mouse.up()
+        settle()
+        assert row_texts() == [order[1], order[0]], row_texts()
+        assert [r["relation"] for r in doc()["relations"]] == [order[1], order[0]], doc()["relations"]
+
+        # Alt+ArrowDown on the focused handle moves the row back down.
+        grip = page.locator("#relation-list > li:first-child .rel-grip")
+        grip.focus()
+        page.keyboard.press("Alt+ArrowDown")
+        settle()
+        assert row_texts() == order, row_texts()
+        assert [r["relation"] for r in doc()["relations"]] == order
+        assert len(export_requests) == renders_before, "row controls triggered a re-render"
+
         # Example dropdown adds a polar relation and renders.
         options = page.eval_on_selector_all("#examples-select option", "els => els.map(e => e.value)")
         target = next((v for v in options if "sin(3*theta)" in v), None)

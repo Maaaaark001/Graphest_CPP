@@ -106,8 +106,46 @@
     return !!a && !!b && a.xmin === b.xmin && a.xmax === b.xmax && a.ymin === b.ymin && a.ymax === b.ymax;
   }
 
+  // Relation colours are any CSS colour string: #rgb, #rrggbb, #rrggbbaa and
+  // rgb()/rgba(). The row edits them as a hex swatch plus an opacity slider, so
+  // they are split into {hex, a} for the controls and rebuilt as a CSS string
+  // for painting (upstream's ColourDialog does the same via Color.hexa()).
+  const COLOR_RE = /^(#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*[\d.]+\s*)?\))$/;
+  const RGB_RE = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/;
+
   function validColor(s) {
-    return typeof s === 'string' && /^#[0-9a-fA-F]{6}$/.test(s);
+    return typeof s === 'string' && COLOR_RE.test(s.trim());
+  }
+
+  function colorParts(s) {
+    const fallback = { hex: PALETTE[0], a: 1 };
+    if (typeof s !== 'string') return fallback;
+    const str = s.trim();
+    const hexed = /^#([0-9a-fA-F]{3,8})$/.exec(str);
+    if (hexed) {
+      let h = hexed[1];
+      if (h.length === 3 || h.length === 4) h = h.split('').map((c) => c + c).join('');
+      const hex = ('#' + h.slice(0, 6)).toLowerCase();
+      const a = h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
+      return { hex, a: clamp(a, 0, 1) };
+    }
+    const rgb = RGB_RE.exec(str);
+    if (rgb) {
+      const hex = '#' + [rgb[1], rgb[2], rgb[3]]
+        .map((v) => clamp(Math.round(Number(v)), 0, 255).toString(16).padStart(2, '0'))
+        .join('');
+      return { hex, a: rgb[4] === undefined ? 1 : clamp(Number(rgb[4]), 0, 1) };
+    }
+    return fallback;
+  }
+
+  // {hex, alpha} -> CSS colour string ('#rrggbb' when fully opaque).
+  function rgbaString(hex, alpha) {
+    const p = colorParts(hex);
+    const a = clamp(typeof alpha === 'number' && isFinite(alpha) ? alpha : p.a, 0, 1);
+    if (a >= 1) return p.hex;
+    const n = [1, 3, 5].map((i) => parseInt(p.hex.slice(i, i + 2), 16));
+    return 'rgba(' + n[0] + ', ' + n[1] + ', ' + n[2] + ', ' + Math.round(a * 1000) / 1000 + ')';
   }
 
   function nextColor() {
@@ -336,9 +374,10 @@
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   }
 
-  // thickness is a frontend concern: the backend PNG carries coverage only,
-  // so thicker curves are painted as a few sub-pixel-offset copies of the mask.
-  // `scale` keeps the offsets proportional when painting at export resolution.
+  // Thickness is a frontend concern: the backend PNG carries coverage only, so
+  // thicker curves are painted from offset copies of the mask.
+  // A square grid of t x t copies grows the stroke by (t-1) pixels in each
+  // direction: the same 2x2/3x3/4x4 lattice the original web UI used for 1..4.
   function thicknessOffsets(t, scale) {
     const pts = [[0, 0]];
     if (t <= 1) return pts;
@@ -351,10 +390,40 @@
     return pts;
   }
 
-  // Paint a tinted coverage mask (w x h) onto g, honoring thickness and scale.
-  function drawRelationBitmap(rel, g, w, h, scale) {
-    for (const [dx, dy] of thicknessOffsets(rel.thickness, scale)) {
-      g.drawImage(rel.bitmap, dx, dy, w, h);
+  // Upstream previews saturate at 3px (radius = min(max((thickness-1)/2, 0), 1));
+  // the t x t grid above matches that for 1, 2 and 3.
+  const PREVIEW_MAX_THICKNESS = 3;
+
+  // Paint a tinted coverage mask (w x h) onto g.
+  //   opts.full  -> export canvas: the real thickness (up to 1000)
+  //   otherwise  -> on-screen preview: thickness clamped to 3 (upstream preview)
+  function drawRelationBitmap(rel, g, w, h, scale, opts) {
+    const full = Math.max(0, Math.min(1000, Math.round(Number(rel.thickness) || 1)));
+    const t = opts && opts.full ? Math.max(full, 1) : Math.min(Math.max(full, 1), PREVIEW_MAX_THICKNESS);
+    if (t <= 1) { g.drawImage(rel.bitmap, 0, 0, w, h); return; }
+    const step = 0.8 * (scale || 1);
+    if (t <= 8) {
+      for (let ty = 0; ty < t; ty++) {
+        for (let tx = 0; tx < t; tx++) {
+          g.drawImage(rel.bitmap, (tx - (t - 1) / 2) * step, (ty - (t - 1) / 2) * step, w, h);
+        }
+      }
+      return;
+    }
+    // Large thickness: the t x t lattice is a square dilation, which is the
+    // same as a horizontal run of t copies followed by a vertical run of t
+    // copies of that run. 2t draws instead of t^2 (t=1000: 2000 draws), and
+    // source-over accumulates the same alpha 1-(1-a)^(t*t).
+    const pad = Math.ceil(((t - 1) / 2) * step) + 2;
+    const run = document.createElement('canvas');
+    run.width = w + 2 * pad;
+    run.height = h + 2 * pad;
+    const rg = run.getContext('2d');
+    for (let tx = 0; tx < t; tx++) {
+      rg.drawImage(rel.bitmap, pad + (tx - (t - 1) / 2) * step, pad, w, h);
+    }
+    for (let ty = 0; ty < t; ty++) {
+      g.drawImage(run, -pad, -pad + (ty - (t - 1) / 2) * step, run.width, run.height);
     }
   }
 
@@ -712,12 +781,22 @@
     const top = document.createElement('div');
     top.className = 'rel-top';
 
+    // Drag handle (Alt+Up/Down also reorders, see bindRelationList).
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    grip.className = 'rel-grip';
+    grip.draggable = true;
+    grip.title = '拖动排序（或聚焦后按 Alt+↑/↓）';
+    grip.setAttribute('aria-label', '排序 ' + rel.relation);
+    grip.innerHTML = '<svg viewBox=\'0 0 12 16\' aria-hidden=\'true\'><g fill=\'currentColor\'><circle cx=\'3\' cy=\'3\' r=\'1.4\'/><circle cx=\'9\' cy=\'3\' r=\'1.4\'/><circle cx=\'3\' cy=\'8\' r=\'1.4\'/><circle cx=\'9\' cy=\'8\' r=\'1.4\'/><circle cx=\'3\' cy=\'13\' r=\'1.4\'/><circle cx=\'9\' cy=\'13\' r=\'1.4\'/></g></svg>';
+    top.appendChild(grip);
+
     const swatch = document.createElement('label');
     swatch.className = 'swatch';
     swatch.title = '曲线颜色';
     const colorInput = document.createElement('input');
     colorInput.type = 'color';
-    colorInput.value = rel.color;
+    colorInput.value = colorParts(rel.color).hex;
     colorInput.title = '曲线颜色';
     swatch.appendChild(colorInput);
     top.appendChild(swatch);
@@ -739,15 +818,15 @@
     vis.appendChild(visSpan);
     top.appendChild(vis);
 
-    const thickness = document.createElement('select');
+    // Thickness 0..1000; the preview saturates at 3px (see drawRelationBitmap).
+    const thickness = document.createElement('input');
+    thickness.type = 'number';
     thickness.className = 'thickness';
-    thickness.title = '线宽（像素）';
-    for (let t = 1; t <= 4; t++) {
-      const o = document.createElement('option');
-      o.value = String(t);
-      o.textContent = String(t);
-      thickness.appendChild(o);
-    }
+    thickness.min = '0';
+    thickness.max = '1000';
+    thickness.step = '1';
+    thickness.title = '线宽（像素）0–1000：预览最多按 3px 显示，更大的值只影响导出';
+    thickness.setAttribute('aria-label', '线宽（像素）');
     thickness.value = String(rel.thickness);
     top.appendChild(thickness);
 
@@ -761,6 +840,21 @@
 
     const bottom = document.createElement('div');
     bottom.className = 'rel-bottom';
+    const alpha = document.createElement('label');
+    alpha.className = 'alpha';
+    alpha.title = '不透明度';
+    const alphaInput = document.createElement('input');
+    alphaInput.type = 'range';
+    alphaInput.min = '0';
+    alphaInput.max = '100';
+    alphaInput.step = '1';
+    alphaInput.value = String(Math.round(colorParts(rel.color).a * 100));
+    alphaInput.setAttribute('aria-label', '不透明度');
+    const alphaText = document.createElement('span');
+    alphaText.className = 'alpha-val';
+    alphaText.textContent = alphaInput.value + '%';
+    alpha.appendChild(alphaInput);
+    alpha.appendChild(alphaText);
     const dot = document.createElement('span');
     dot.className = 'dot';
     const statusText = document.createElement('span');
@@ -772,11 +866,17 @@
     retry.hidden = true;
     bottom.appendChild(dot);
     bottom.appendChild(statusText);
+    bottom.appendChild(alpha);
     bottom.appendChild(retry);
 
     li.appendChild(top);
     li.appendChild(bottom);
     rel.el = li;
+    rel.gripEl = grip;
+    rel.swatchEl = colorInput;
+    rel.alphaEl = alphaInput;
+    rel.alphaTextEl = alphaText;
+    rel.penEl = thickness;
     rel.dotEl = dot;
     rel.statusEl = statusText;
     rel.retryEl = retry;
@@ -797,6 +897,7 @@
       tintBounds: null,
       controller: null,
       el: null, dotEl: null, statusEl: null, retryEl: null,
+      gripEl: null, swatchEl: null, alphaEl: null, alphaTextEl: null, penEl: null,
     };
     state.relations.push(rel);
     $('relation-list').appendChild(buildRow(rel));
@@ -818,6 +919,22 @@
     else if (rel.status === 'error') t.textContent = rel.error || '渲染失败';
     else t.textContent = rel.visible ? '待渲染' : '已隐藏';
     rel.retryEl.hidden = rel.status !== 'error';
+    syncRowControls(rel);
+  }
+
+  // Push rel state into the row widgets (used after edits and after loading a doc).
+  function syncRowControls(rel) {
+    if (!rel.el) return;
+    const parts = colorParts(rel.color);
+    if (rel.swatchEl) rel.swatchEl.value = parts.hex;
+    if (rel.alphaEl) rel.alphaEl.value = String(Math.round(parts.a * 100));
+    if (rel.alphaTextEl) rel.alphaTextEl.textContent = Math.round(parts.a * 100) + '%';
+    // Do not clobber a field the user is typing into, nor one showing a
+    // validation error (its value is kept until a valid one is committed).
+    if (rel.penEl && document.activeElement !== rel.penEl && !rel.penEl.classList.contains('invalid')) {
+      rel.penEl.value = String(rel.thickness);
+      rel.penEl.removeAttribute('aria-invalid');
+    }
   }
 
   function updateRows() { for (const rel of state.relations) updateRow(rel); }
@@ -846,7 +963,61 @@
   }
 
   function setThickness(rel, t) {
-    rel.thickness = clamp(Math.round(t) || 1, 1, 4);
+    rel.thickness = clamp(Math.round(Number(t)) || 0, 0, 1000);
+    syncRowControls(rel);
+    drawScene();
+    scheduleSave();
+  }
+
+  // Re-tint an already rendered relation locally (colour/alpha edits never
+  // need a new backend render).
+  function retintRelation(rel) {
+    const src = rel.mask || rel.source;
+    if (src && rel.status === 'ok' && sameView(rel.tintBounds, state.view)) {
+      rel.bitmap = tintToCanvas(src, src.width, src.height, rel.color);
+      drawScene();
+    }
+    syncRowControls(rel);
+    scheduleSave();
+  }
+
+  function setRelationColor(rel, hex, alpha) {
+    const cur = colorParts(rel.color);
+    rel.color = rgbaString(hex || cur.hex, typeof alpha === 'number' ? alpha : cur.a);
+    retintRelation(rel);
+  }
+
+  function moveRelation(rel, delta) {
+    const i = state.relations.indexOf(rel);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= state.relations.length) return;
+    state.relations.splice(i, 1);
+    state.relations.splice(j, 0, rel);
+    reorderRows();
+  }
+
+  function moveRelationTo(fromId, toId, after) {
+    const from = relById(fromId);
+    const to = relById(toId);
+    if (!from || !to || from === to) return;
+    const fromIdx = state.relations.indexOf(from);
+    state.relations.splice(fromIdx, 1);
+    let toIdx = state.relations.indexOf(to);
+    if (after) toIdx += 1;
+    state.relations.splice(toIdx, 0, from);
+    reorderRows();
+  }
+
+  // Painting order is the list order (later rows paint on top), so the DOM
+  // order must follow state.relations exactly.
+  function reorderRows() {
+    const list = $('relation-list');
+    const active = document.activeElement;
+    for (const r of state.relations) if (r.el) list.appendChild(r.el);
+    if (active && active.classList && active.classList.contains('rel-grip')) {
+      const li = active.closest('li.rel');
+      if (li && li.parentNode === list) active.focus();
+    }
     drawScene();
     scheduleSave();
   }
@@ -900,7 +1071,12 @@
       input.disabled = true;
       const result = await runParse(next, { silent: true });
       if (!result || !result.ok) {
-        close();
+        // Keep the input open and highlighted so the user can fix it.
+        finished = false;
+        input.disabled = false;
+        input.classList.add('invalid');
+        input.setAttribute('aria-invalid', 'true');
+        input.title = (result && result.error && result.error.message) || '解析失败';
         toast('关系有误：' + ((result && result.error && result.error.message) || '解析失败'));
         return;
       }
@@ -924,6 +1100,10 @@
       if (e.key === 'Enter') { e.preventDefault(); commit(); }
       else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
     });
+    input.addEventListener('input', () => {
+      input.classList.remove('invalid');
+      input.removeAttribute('aria-invalid');
+    });
     input.addEventListener('blur', () => { if (!finished) commit(); });
   }
 
@@ -944,17 +1124,85 @@
       const rel = relById(li.dataset.id);
       if (!rel) return;
       if (e.target.matches('.swatch input')) {
-        rel.color = e.target.value;
-        const src = rel.mask || rel.source;
-        if (src && rel.status === 'ok' && sameView(rel.tintBounds, state.view)) {
-          rel.bitmap = tintToCanvas(src, src.width, src.height, rel.color); // re-tint locally, no network round-trip
-          drawScene();
-        }
-        scheduleSave();
+        setRelationColor(rel, e.target.value);
+        return;
+      }
+      if (e.target.matches('.alpha input')) {
+        setRelationColor(rel, null, clamp(Number(e.target.value) / 100, 0, 1));
         return;
       }
       if (e.target.matches('.vis input')) { setVisibility(rel, e.target.checked); return; }
-      if (e.target.matches('.thickness')) { setThickness(rel, parseInt(e.target.value, 10)); }
+      if (e.target.matches('.thickness')) {
+        const raw = e.target.value.trim();
+        const n = Number(raw);
+        if (raw === '' || !Number.isFinite(n) || n < 0 || n > 1000) {
+          e.target.classList.add('invalid');
+          e.target.setAttribute('aria-invalid', 'true');
+          e.target.title = '线宽须为 0–1000 的整数';
+          return;
+        }
+        setThickness(rel, Math.round(n));
+      }
+    });
+    list.addEventListener('blur', (e) => {
+      const li = e.target.closest && e.target.closest('li.rel');
+      if (!li) return;
+      const rel = relById(li.dataset.id);
+      if (!rel) return;
+      if (e.target.matches('.thickness')) syncRowControls(rel);
+    }, true);
+
+    // Drag to reorder (handle only), plus Alt+Arrow keyboard reordering.
+    let dragId = null;
+    list.addEventListener('dragstart', (e) => {
+      const li = e.target.closest && e.target.closest('li.rel');
+      if (!li || !e.target.closest('.rel-grip')) return;
+      dragId = li.dataset.id;
+      li.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', dragId); } catch (err) { /* ignore */ }
+      }
+    });
+    list.addEventListener('dragend', () => {
+      dragId = null;
+      for (const li of list.querySelectorAll('li.rel.dragging')) li.classList.remove('dragging');
+      for (const li of list.querySelectorAll('li.rel.drop-before, li.rel.drop-after')) li.classList.remove('drop-before', 'drop-after');
+    });
+    list.addEventListener('dragover', (e) => {
+      if (dragId == null) return;
+      const li = e.target.closest && e.target.closest('li.rel');
+      if (!li || li.dataset.id === dragId) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      const rect = li.getBoundingClientRect();
+      const after = (e.clientY || 0) > rect.top + rect.height / 2;
+      li.classList.toggle('drop-after', after);
+      li.classList.toggle('drop-before', !after);
+    });
+    list.addEventListener('dragleave', (e) => {
+      const li = e.target.closest && e.target.closest('li.rel');
+      if (li) li.classList.remove('drop-before', 'drop-after');
+    });
+    list.addEventListener('drop', (e) => {
+      if (dragId == null) return;
+      const li = e.target.closest && e.target.closest('li.rel');
+      if (!li) return;
+      e.preventDefault();
+      const rect = li.getBoundingClientRect();
+      const after = (e.clientY || 0) > rect.top + rect.height / 2;
+      const from = dragId;
+      dragId = null;
+      moveRelationTo(from, li.dataset.id, after);
+    });
+    list.addEventListener('keydown', (e) => {
+      const grip = e.target.closest && e.target.closest('.rel-grip');
+      if (!grip || !e.altKey) return;
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      const li = grip.closest('li.rel');
+      const rel = relById(li.dataset.id);
+      if (rel) moveRelation(rel, e.key === 'ArrowUp' ? -1 : 1);
     });
   }
 
@@ -1217,7 +1465,9 @@
       addRelation(r.relation.trim(), validColor(r.color) ? r.color : nextColor());
       const rel = state.relations[state.relations.length - 1];
       if (typeof r.visible === 'boolean') setVisibility(rel, r.visible);
-      if (typeof r.thickness === 'number') setThickness(rel, Math.max(1, Math.min(4, r.thickness)));
+      if (typeof r.thickness === 'number' && isFinite(r.thickness)) {
+        setThickness(rel, clamp(Math.round(r.thickness), 0, 1000));
+      }
     }
     drawScene();
     scheduleRender();
@@ -1609,7 +1859,7 @@
         if (res.headers.get('X-Graphest-Timed-Out') === '1') warnings.push(rel.relation);
         // alpha mask (uncertain coverage included) tinted with the relation colour
         const tinted = tintToCanvas(img, W, H, rel.color);
-        drawRelationBitmap({ bitmap: tinted, thickness: rel.thickness }, g, W, H, scale);
+        drawRelationBitmap({ bitmap: tinted, thickness: rel.thickness }, g, W, H, scale, { full: true });
       } catch (err) {
         if (err && err.cancelled && exportRun.aborted) return; // user cancelled
         errors.push({ relation: rel.relation, message: err && err.message ? err.message : String(err) });
