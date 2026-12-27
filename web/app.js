@@ -1252,6 +1252,8 @@
       scheduleSave();
     };
     input.addEventListener('keydown', (e) => {
+      const GE = globalThis.GraphestEditor;
+      if (GE && GE.handleAltShortcut(input, e)) { e.preventDefault(); return; }
       if (e.key === 'Enter') { e.preventDefault(); commit(); }
       else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
     });
@@ -1718,12 +1720,16 @@
     }
     $('relation-list').textContent = '';
     state.relations = [];
+    const GE = globalThis.GraphestEditor;
     // Our own files list "relations"; upstream .graphest files list "graphs".
     const rels = Array.isArray(data.relations) ? data.relations
       : (Array.isArray(data.graphs) ? data.graphs : []);
     for (const r of rels) {
       if (!r || typeof r.relation !== 'string' || !r.relation.trim()) continue;
-      addRelation(r.relation.trim(), validColor(r.color) ? r.color : nextColor());
+      // Upstream normalizes every relation while parsing a document (document.ts:22),
+      // so aliases such as asin() and ln() are shown in their canonical spelling.
+      const text = GE && GE.normalizeRelation ? GE.normalizeRelation(r.relation.trim()) : r.relation.trim();
+      addRelation(text, validColor(r.color) ? r.color : nextColor());
       const rel = state.relations[state.relations.length - 1];
       const show = typeof r.visible === 'boolean' ? r.visible
         : (typeof r.show === 'boolean' ? r.show : null);
@@ -2345,6 +2351,8 @@
     });
     const relationInput = $('relation-input');
     relationInput.addEventListener('keydown', (e) => {
+      const GE = globalThis.GraphestEditor;
+      if (GE && GE.handleAltShortcut(relationInput, e)) { e.preventDefault(); return; }
       if (e.key === 'Enter') { e.preventDefault(); submitRelation(); }
     });
     relationInput.addEventListener('input', scheduleParse);

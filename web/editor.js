@@ -463,7 +463,17 @@
     [functionName('rankedMin'), 'smallest'],
   ];
   function normalizeRelation(rel) {
-    for (const rule of NORMALIZATION_RULES) rel = rel.replace(rule[0], rule[1]);
+    // Upstream repeats each rule until it stops matching (normalize.ts:39-45),
+    // so a rule whose replacement can feed a later one still settles. The guard
+    // only protects against a rule that maps text onto itself.
+    for (const rule of NORMALIZATION_RULES) {
+      const pat = rule[0];
+      for (let guard = 0; guard < 64 && pat.test(rel); guard++) {
+        pat.lastIndex = 0;
+        rel = rel.replace(pat, rule[1]);
+      }
+      pat.lastIndex = 0;
+    }
     return rel;
   }
 
@@ -568,6 +578,39 @@
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  /* ---- Alt symbol shortcuts (RelationInput.tsx:544-554,600-660) ---- */
+  // Alt+letter inserts the Greek letter, Shift+Alt the capital, and a few
+  // punctuation codes insert maths symbols. Keyed by e.code so the mapping does
+  // not depend on the keyboard layout.
+  const ALT_SYMBOLS = {
+    KeyA: 'α', KeyB: 'β', KeyC: 'χ', KeyD: 'δ', KeyE: 'ε', KeyF: 'φ', KeyG: 'γ',
+    KeyH: 'η', KeyI: 'ι', KeyK: 'κ', KeyL: 'λ', KeyM: 'μ', KeyN: 'ν', KeyO: 'ο',
+    KeyP: 'π', KeyQ: 'θ', KeyR: 'ρ', KeyS: 'σ', KeyT: 'τ', KeyU: 'υ', KeyW: 'ω',
+    KeyX: 'ξ', KeyY: 'ψ', KeyZ: 'ζ', Minus: '⁻¹', Comma: '≤', Period: '≥',
+    Digit1: '¬', Digit7: '∧', Backslash: '∨', BracketLeft: '⌊', BracketRight: '⌋',
+  };
+  const SHIFT_ALT_SYMBOLS = {
+    KeyA: 'Α', KeyB: 'Β', KeyC: 'Χ', KeyD: 'Δ', KeyE: 'Ε', KeyF: 'Φ', KeyG: 'Γ',
+    KeyH: 'Η', KeyI: 'Ι', KeyK: 'Κ', KeyL: 'Λ', KeyM: 'Μ', KeyN: 'Ν', KeyO: 'Ο',
+    KeyP: 'Π', KeyQ: 'Θ', KeyR: 'Ρ', KeyS: 'Σ', KeyT: 'Τ', KeyU: 'Υ', KeyW: 'Ω',
+    KeyX: 'Ξ', KeyY: 'Ψ', KeyZ: 'Ζ', BracketLeft: '⌈', BracketRight: '⌉',
+  };
+
+  function altSymbolFor(e) {
+    if (!e || !e.altKey || e.ctrlKey || e.metaKey) return null;
+    const table = e.shiftKey ? SHIFT_ALT_SYMBOLS : ALT_SYMBOLS;
+    return table[e.code] || null;
+  }
+
+  // Inserts the symbol for an Alt key event; returns false when the event is not
+  // one of the shortcuts, so the caller can leave the default action alone.
+  function handleAltShortcut(input, e) {
+    const symbol = altSymbolFor(e);
+    if (!symbol) return false;
+    insertTextAtSelection(input, symbol);
+    return true;
+  }
+
   const SYMBOLS = [
     { label: 'π', title: 'pi', text: 'π' },
     { label: 'θ', title: 'theta', text: 'θ' },
@@ -604,6 +647,10 @@
     attachRelationEditor: attachRelationEditor,
     insertTextAtSelection: insertTextAtSelection,
     insertPairAtSelection: insertPairAtSelection,
+    ALT_SYMBOLS: ALT_SYMBOLS,
+    SHIFT_ALT_SYMBOLS: SHIFT_ALT_SYMBOLS,
+    altSymbolFor: altSymbolFor,
+    handleAltShortcut: handleAltShortcut,
     SYMBOLS: SYMBOLS,
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -101,6 +101,24 @@ def main():
         assert "fixture" in page.eval_on_selector("#doc-title", "el => el.textContent")
         page.wait_for_function("!document.querySelector('#doc-title').textContent.includes('\u2022')", timeout=3000)
 
+        # ---- normalization on load (upstream document.ts applies normalizeRelation)
+        tmp2 = Path(__file__).resolve().parent.parent / "build" / "tmp" / "_doc_norm.graphest"
+        fixture2 = {
+            "version": 1,
+            "background": "#ffffff",
+            "foreground": "#000000",
+            "center": [0, 0],
+            "zoomLevel": 6,
+            "graphs": [
+                {"relation": "y = asin(ln(x))", "color": "#000000", "show": True, "thickness": 1}
+            ],
+        }
+        tmp2.write_text(json.dumps(fixture2), encoding="utf-8")
+        page.set_input_files("#doc-file", str(tmp2))
+        page.wait_for_function("document.querySelectorAll('#relation-list > li').length === 1", timeout=10000)
+        assert page.eval_on_selector(".rel-text", "el => el.textContent.trim()") == "y = sin\u207b\u00b9(log(x))", "relation was not normalized on load"
+        page.wait_for_function("!document.querySelector('#doc-title').textContent.includes('\u2022')", timeout=3000)
+
         # ---- unsaved-changes guard on New
         page.fill("#relation-input", "y = x + 1")
         page.press("#relation-input", "Enter")

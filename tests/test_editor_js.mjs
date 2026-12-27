@@ -118,6 +118,13 @@ eq(GE.normalizeRelation('asin(x)'), 'sin⁻¹(x)', 'normalize asin');
 eq(GE.normalizeRelation('ln(x)'), 'log(x)', 'normalize ln');
 eq(GE.normalizeRelation('\u00a0x'), ' x', 'normalize nbsp');
 eq(GE.normalizeRelation('x <= 1'), 'x ≤ 1', 'normalize <=');
+eq(GE.normalizeRelation('y = asin(ln(x))'), 'y = sin⁻¹(log(x))', 'normalize aliases in one pass');
+eq(GE.normalizeRelation('acos(erfinv(x))'), 'cos⁻¹(erf⁻¹(x))', 'normalize inverse aliases');
+eq(GE.normalizeRelation('lnGamma(x)'), 'logGamma(x)', 'normalize lnGamma');
+{
+  const once = GE.normalizeRelation('y = atanh(ln(x)) + acos(x)');
+  eq(GE.normalizeRelation(once), once, 'normalization is stable');
+}
 eq(GE.FUNCTION_ARITIES.get('sin'), [1, 1], 'sin arity');
 eq(GE.FUNCTION_ARITIES.get('atan2'), [2, 2], 'atan2 arity');
 eq(GE.FUNCTION_ARITIES.get('max'), [2, Infinity], 'max variadic arity');

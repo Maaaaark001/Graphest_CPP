@@ -70,6 +70,23 @@ def main():
         sel = page.eval_on_selector(input_sel, "el => [el.selectionStart, el.selectionEnd]")
         assert sel == [2, 2], f"pair insert selection {sel}"
 
+        # Alt shortcuts insert symbols at the caret (upstream RelationInput altKeySymbols).
+        page.fill(input_sel, "")
+        page.click(input_sel)
+        page.keyboard.press("Alt+a")
+        page.wait_for_timeout(100)
+        assert page.input_value(input_sel) == "\u03b1", f"Alt+a produced {page.input_value(input_sel)!r}"
+        page.keyboard.press("Shift+Alt+a")
+        page.wait_for_timeout(100)
+        assert page.input_value(input_sel) == "\u03b1\u0391", f"Shift+Alt+a produced {page.input_value(input_sel)!r}"
+        page.keyboard.press("Alt+-")
+        page.keyboard.press("Alt+,")
+        page.keyboard.press("Alt+7")
+        page.wait_for_timeout(100)
+        assert page.input_value(input_sel) == "\u03b1\u0391\u207b\u00b9\u2264\u2227", f"punctuation shortcuts produced {page.input_value(input_sel)!r}"
+        page.fill(input_sel, "")
+        page.wait_for_timeout(200)
+
         # Enter submits the relation and resets the decorations.
         page.fill(input_sel, "y = cos(x)")
         page.press(input_sel, "Enter")
