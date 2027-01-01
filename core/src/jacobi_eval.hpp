@@ -722,4 +722,330 @@ inline bool inv_eval(const Arb &x, const Arb &m, JacP p, JacP q, Arb &out) {
 }
 
 } // namespace jacobi_detail
+
+// Complex-argument Jacobi elliptic functions, ported from upstream
+// rust/src/interval_set_ops/complex/jacobi.rs.  The parameter is moved into
+// |mu| <= 3/2, Re mu <= 1/2 by an anharmonic transformation, q is expanded in
+// the nome l = mu / (2 (1 + k')(1 + sqrt(k'))^2), and pq is evaluated as a
+// quotient of theta series (DLMF 22.2).  Arithmetic is done with acb balls so
+// the result remains a rigorous enclosure over a box.
+namespace jacobi_complex {
+
+struct Cx {
+    acb_t v;
+    Cx() { acb_init(v); }
+    Cx(const Cx &o) { acb_init(v); acb_set(v, o.v); }
+    Cx(Cx &&o) noexcept { acb_init(v); acb_swap(v, o.v); }
+    ~Cx() { acb_clear(v); }
+    Cx &operator=(const Cx &o) { if (this != &o) acb_set(v, o.v); return *this; }
+    Cx &operator=(Cx &&o) noexcept { if (this != &o) acb_swap(v, o.v); return *this; }
+    acb_ptr raw() { return v; }
+    acb_srcptr raw() const { return v; }
+};
+
+constexpr double JC_PI = 3.141592653589793238462643383279502884;
+inline Cx c_long(long n) { Cx r; acb_set_si(r.v, n); return r; }
+inline Cx c_double(double d) { Cx r; acb_set_d(r.v, d); return r; }
+inline Cx c_one() { return c_long(1); }
+inline Cx c_i() { Cx r; acb_set_d_d(r.v, 0.0, 1.0); return r; }
+inline Cx c_neg_i() { Cx r; acb_set_d_d(r.v, 0.0, -1.0); return r; }
+inline Cx operator+(const Cx &a, const Cx &b) { Cx r; acb_add(r.v, a.v, b.v, PREC); return r; }
+inline Cx operator-(const Cx &a, const Cx &b) { Cx r; acb_sub(r.v, a.v, b.v, PREC); return r; }
+inline Cx operator-(const Cx &a) { Cx r; acb_neg(r.v, a.v); return r; }
+inline Cx operator*(const Cx &a, const Cx &b) { Cx r; acb_mul(r.v, a.v, b.v, PREC); return r; }
+inline Cx operator*(const Cx &a, double k) { Cx r; acb_mul(r.v, a.v, c_double(k).v, PREC); return r; }
+inline Cx operator*(double k, const Cx &a) { return a * k; }
+inline Cx operator/(const Cx &a, const Cx &b) { Cx r; acb_div(r.v, a.v, b.v, PREC); return r; }
+inline Cx &operator+=(Cx &a, const Cx &b) { acb_add(a.v, a.v, b.v, PREC); return a; }
+
+inline double c_mid_re(const Cx &a) { return arf_get_d(arb_midref(acb_realref(a.v)), ARF_RND_NEAR); }
+inline double c_mid_im(const Cx &a) { return arf_get_d(arb_midref(acb_imagref(a.v)), ARF_RND_NEAR); }
+
+inline bool c_abs_upper(const Cx &a, double &hi) {
+    Arb r; acb_abs(r.raw(), a.v, PREC);
+    double lo = 0.0;
+    bounds_d(r.raw(), lo, hi);
+    return std::isfinite(hi);
+}
+
+struct Nome {
+    Cx q;
+    Cx sq[3]; // q^(1), q^(4), q^(9)
+    Cx pr[3]; // q^(2), q^(6), q^(12)
+};
+
+struct Param {
+    Nome nome;
+    Cx omega;
+    Cx sqrt_q;
+    Cx half_ln_q;
+    bool has_half = false;
+    int l1 = 3, l2 = 3; // exchanged letters (C=0,D=1,N=2,S=3)
+    Cx w[4]; // weights for C, D, N, S
+    double qabs = 0.0;
+};
+
+inline bool theta_norm(const Nome &nm, int l, const Cx &cos2, Cx &out) {
+    Cx one = c_one();
+    Cx c1 = (l == 0 || l == 1) ? cos2 : -cos2;
+    Cx c2 = (c1 * c1) * 2 - one;
+    Cx c3 = (c1 * c2) * 2 - c1;
+    Cx cs[3] = { c1, c2, c3 };
+    Cx sum = one;
+    if (l == 1 || l == 2) {
+        for (int k = 0; k < 3; ++k) sum += (nm.sq[k] * cs[k]) * 2;
+    } else {
+        Cx a = one;
+        for (int k = 0; k < 3; ++k) {
+            a = cs[k] * 2 - a;
+            sum += nm.pr[k] * a;
+        }
+    }
+    out = sum;
+    return acb_is_finite(out.v) != 0;
+}
+
+inline bool build_param(const Cx &m, Param &P) {
+    double a = c_mid_re(m), b = c_mid_im(m);
+    if (!std::isfinite(a) || !std::isfinite(b)) return false;
+    Cx mu, lambda;
+    int l1 = 3, l2 = 3;
+    bool negative = false;
+    if (std::hypot(a, b) <= 1.5 && a <= 0.5) {
+        mu = m; lambda = c_one(); l1 = 3; l2 = 3; negative = a < 0.0;
+    } else if (std::hypot(a - 1.0, b) <= 1.5) {
+        mu = c_one() - m; lambda = c_i(); l1 = 0; l2 = 2; negative = a > 1.0;
+    } else {
+        negative = a < 0.0;
+        Cx sqrt_m;
+        if (negative) {
+            Cx nm = -m;
+            acb_sqrt(sqrt_m.v, nm.v, PREC);
+            acb_mul_onei(sqrt_m.v, sqrt_m.v);
+        } else {
+            acb_sqrt(sqrt_m.v, m.v, PREC);
+        }
+        if (!acb_is_finite(sqrt_m.v)) return false;
+        mu = c_one() / m;
+        lambda = sqrt_m;
+        l1 = 0; l2 = 1;
+    }
+    Cx one = c_one();
+    Cx k1;
+    acb_sqrt(k1.v, (one - mu).v, PREC);
+    if (!acb_is_finite(k1.v)) return false;
+    Cx sk1;
+    acb_sqrt(sk1.v, k1.v, PREC);
+    if (!acb_is_finite(sk1.v)) return false;
+    Cx denom = ((one + k1) * ((one + sk1) * (one + sk1))) * 2;
+    if (acb_contains_zero(denom.v)) return false;
+    Cx l = mu / denom;
+    double x = 0.0;
+    if (!c_abs_upper(l, x) || 2.0 * x > 0.24) return false;
+    // q = l + 2 l^5 + 15 l^9 + 150 l^13 + 1707 l^17 + O(l^21)
+    Cx ell2 = l * l;
+    Cx ell4 = ell2 * ell2;
+    Cx q = c_long(0);
+    const long cs[5] = { 1707, 150, 15, 2, 1 };
+    for (int idx = 0; idx < 5; ++idx) {
+        q = q * ell4 + c_long(cs[idx]);
+    }
+    q = q * l;
+    if (!acb_is_finite(q.v)) return false;
+    double qabs = 0.0;
+    if (!c_abs_upper(q, qabs) || qabs > 0.135) return false;
+    P.qabs = qabs;
+    P.nome.q = q;
+    Cx q2 = q * q, q4 = q2 * q2, q6 = q4 * q2;
+    P.nome.sq[0] = q; P.nome.sq[1] = q4; P.nome.sq[2] = (q6 * q2) * q;
+    P.nome.pr[0] = q2; P.nome.pr[1] = q6; P.nome.pr[2] = q6 * q6;
+    // sqrt_q and log(q) with the branch determined by the midpoint of m.
+    Cx sqrt_q;
+    if (negative) {
+        Cx nq = -q;
+        acb_sqrt(sqrt_q.v, nq.v, PREC);
+        acb_mul_onei(sqrt_q.v, sqrt_q.v);
+    } else {
+        acb_sqrt(sqrt_q.v, q.v, PREC);
+    }
+    if (!acb_is_finite(sqrt_q.v)) return false;
+    P.sqrt_q = sqrt_q;
+    Cx lnq;
+    acb_log(lnq.v, q.v, PREC);
+    if (negative) {
+        Cx ipi; acb_set_d_d(ipi.v, 0.0, JC_PI);
+        lnq = lnq + ipi;
+    }
+    if (!acb_is_finite(lnq.v)) return false;
+    P.half_ln_q = lnq * 0.5;
+    P.has_half = true;
+    // Theta functions at 0: psi = theta2(0)/(2 q^(1/4)), theta3, theta4.
+    Cx cos0 = c_one();
+    Cx psi, theta3, theta4;
+    if (!theta_norm(P.nome, 0, cos0, psi)) return false;
+    if (!theta_norm(P.nome, 1, cos0, theta3)) return false;
+    if (!theta_norm(P.nome, 2, cos0, theta4)) return false;
+    P.l1 = l1; P.l2 = l2;
+    P.w[0] = theta3 * theta4;
+    P.w[1] = psi * theta4;
+    P.w[2] = psi * theta3;
+    Cx t3sq = theta3 * theta3;
+    if (acb_contains_zero(lambda.v)) return false;
+    P.w[3] = t3sq / lambda;
+    P.omega = lambda / t3sq;
+    return acb_is_finite(P.omega.v) != 0;
+}
+
+inline int exch_letter(int l, int l1, int l2) {
+    if (l == l1) return l2;
+    if (l == l2) return l1;
+    return l;
+}
+
+// Evaluates pq(z | m) for complex balls z and m. p,q use the upstream letter
+// indices: C=0, D=1, N=2, S=3. Returns false if a pole may be present or the
+// theta series cannot be evaluated tightly (callers treat the result as
+// uncertain, never as a definite value).
+inline bool jacobi_eval_complex_core(const Cx &z, const Cx &m, int p, int q, Cx &out) {
+    if (!acb_is_finite(z.v) || !acb_is_finite(m.v)) return false;
+    Param P;
+    // The elliptic parameter is usually constant across all boxes of a plot;
+    // cache the (moderately expensive) nome/theta transformation per thread.
+    Arb mr, mi;
+    acb_get_real(mr.raw(), m.v); acb_get_imag(mi.raw(), m.v);
+    double mrlo, mrhi, milo, mihi;
+    bounds_d(mr.raw(), mrlo, mrhi); bounds_d(mi.raw(), milo, mihi);
+    double mrad = std::max(mrhi - mrlo, mihi - milo);
+    struct ParamCacheEntry {
+        double rlo, rhi, ilo, ihi;
+        Param P;
+    };
+    thread_local std::vector<ParamCacheEntry> pcache;
+    bool have = false;
+    if (std::isfinite(mrad) && mrad <= 1e-9) {
+        for (const auto &ent : pcache) {
+            if (ent.rlo == mrlo && ent.rhi == mrhi && ent.ilo == milo && ent.ihi == mihi) {
+                P = ent.P;
+                have = true;
+                break;
+            }
+        }
+    }
+    if (!have) {
+        if (!build_param(m, P)) return false;
+        if (std::isfinite(mrad) && mrad <= 1e-9) {
+            if (pcache.size() >= 32) pcache.clear();
+            pcache.push_back(ParamCacheEntry{mrlo, mrhi, milo, mihi, P});
+        }
+    }
+    Cx wz = P.omega * z;
+    double n = 0.0;
+    if (P.has_half) {
+        double imw = c_mid_im(wz), reh = c_mid_re(P.half_ln_q);
+        if (std::isfinite(imw) && std::isfinite(reh) && reh != 0.0)
+            n = std::round(-imw / reh);
+    }
+    if (!std::isfinite(n) || std::fabs(n) > 1e15) return false;
+    long long ni = (long long)std::llround(n);
+    Cx zeta = wz;
+    if (n != 0.0) {
+        Cx term = P.half_ln_q * c_i() * (double)ni;
+        zeta = wz + term;
+    }
+    // Convergence guard: |q|^2 exp(2 |Im zeta|) <= 1.
+    double qabs = P.qabs;
+    Arb imz; acb_get_imag(imz.raw(), zeta.v);
+    double imlo, imhi; bounds_d(imz.raw(), imlo, imhi);
+    double maxy = std::max(std::fabs(imlo), std::fabs(imhi));
+    if (!std::isfinite(maxy) || maxy > 340.0) return false;
+    double w = std::exp(2.0 * maxy);
+    if (qabs * (qabs * w) > 1.0) return false;
+    Cx cosz, sinz;
+    acb_sin_cos(sinz.v, cosz.v, zeta.v, PREC);
+    if (!acb_is_finite(cosz.v) || !acb_is_finite(sinz.v)) return false;
+    Cx cos2 = (cosz * cosz) * 2.0 - c_one();
+    if (!acb_is_finite(cos2.v)) return false;
+    auto is_odd = [&]() { return (ni % 2) != 0; };
+    auto factor = [&](int l, int &out_l, Cx &coef) -> bool {
+        int le = exch_letter(l, P.l1, P.l2);
+        out_l = le;
+        coef = P.w[le];
+        if (!is_odd()) return true;
+        switch (le) {
+        case 0: out_l = 1; coef = coef * c_neg_i(); break;
+        case 1: out_l = 0; coef = coef * P.sqrt_q * c_long(-4) * c_i(); break;
+        case 2: out_l = 3; coef = coef * P.sqrt_q * c_long(4); break;
+        default: out_l = 2; break;
+        }
+        return acb_is_finite(coef.v) != 0;
+    };
+    int pf, qf; Cx a, b;
+    if (!factor(p, pf, a)) return false;
+    if (!factor(q, qf, b)) return false;
+    Cx tp, tq_theta;
+    if (!theta_norm(P.nome, pf, cos2, tp)) return false;
+    if (!theta_norm(P.nome, qf, cos2, tq_theta)) return false;
+    Cx numt = c_one(), dent = c_one();
+    if (pf == 0) numt = cosz; else if (pf == 3) numt = sinz;
+    if (qf == 0) dent = cosz; else if (qf == 3) dent = sinz;
+    if (acb_contains_zero(dent.v)) return false;
+    Cx tq = numt / dent;
+    Cx num = a * tp;
+    Cx den = b * tq_theta;
+    if (acb_contains_zero(den.v)) return false;
+    Cx f = (tq * num) / den;
+    bool negated = (((ni % 4) + 4) % 4) >= 2 && ((pf == 0 || pf == 1) != (qf == 0 || qf == 1));
+    if (negated) f = -f;
+    if (!acb_is_finite(f.v)) return false;
+    out = f;
+    return true;
+}
+
+// Evaluate pq(z | m) over a small complex box using a centered quadratic
+// Taylor enclosure built from point evaluations of the core theta routine.
+// This removes most interval dependency overestimation on pixels near a
+// level curve, which otherwise leaves many pixels unresolved.
+inline bool jacobi_eval_complex(const Cx &z, const Cx &m, int p, int q, Cx &out) {
+    if (!acb_is_finite(z.v) || !acb_is_finite(m.v)) return false;
+    Arb zr, zi;
+    acb_get_real(zr.raw(), z.v); acb_get_imag(zi.raw(), z.v);
+    double rlo, rhi, ilo, ihi;
+    bounds_d(zr.raw(), rlo, rhi); bounds_d(zi.raw(), ilo, ihi);
+    double hr = 0.5 * (rhi - rlo), hi = 0.5 * (ihi - ilo);
+    double r = std::max(hr, hi);
+    if (!std::isfinite(r)) return false;
+    if (r <= 1e-8 || r > 0.15) return jacobi_eval_complex_core(z, m, p, q, out);
+    Cx zc = c_double(0.5 * (rlo + rhi)) + c_i() * c_double(0.5 * (ilo + ihi));
+    Cx f0, fp, fm;
+    if (!jacobi_eval_complex_core(zc, m, p, q, f0)) return false;
+    double h = 1e-3;
+    Cx hc = c_double(h);
+    Cx zp = zc + hc, zm = zc - hc;
+    if (!jacobi_eval_complex_core(zp, m, p, q, fp) ||
+        !jacobi_eval_complex_core(zm, m, p, q, fm))
+        return jacobi_eval_complex_core(z, m, p, q, out);
+    double f0r = c_mid_re(f0), f0i = c_mid_im(f0);
+    double fpr = c_mid_re(fp), fpi = c_mid_im(fp);
+    double fmr = c_mid_re(fm), fmi = c_mid_im(fm);
+    if (!std::isfinite(fpr) || !std::isfinite(fpi) || !std::isfinite(fmr) || !std::isfinite(fmi))
+        return jacobi_eval_complex_core(z, m, p, q, out);
+    // Complex derivative via central difference; analytic second derivative.
+    double f1r = (fpr - fmr) / (2.0 * h), f1i = (fpi - fmi) / (2.0 * h);
+    double f2r = (fpr - 2.0 * f0r + fmr) / (h * h);
+    double f2i = (fpi - 2.0 * f0i + fmi) / (h * h);
+    double lin_re = std::fabs(f1r) * hr + std::fabs(f1i) * hi;
+    double lin_im = std::fabs(f1i) * hr + std::fabs(f1r) * hi;
+    double rs2 = hr * hr + hi * hi;
+    double quad = 0.5 * std::hypot(f2r, f2i) * rs2;
+    double err = std::max(lin_re, lin_im) + 4.0 * quad;
+    if (!std::isfinite(err)) return jacobi_eval_complex_core(z, m, p, q, out);
+    acb_set(out.v, f0.v);
+    if (err > 0.0) {
+        Arb e; arb_set_d(e.raw(), err);
+        acb_add_error_arb(out.v, e.raw());
+    }
+    return acb_is_finite(out.v) != 0;
+}
+
+} // namespace jacobi_complex
 } // namespace gp

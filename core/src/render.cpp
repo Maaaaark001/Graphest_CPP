@@ -401,8 +401,12 @@ struct ImplicitRenderer {
     }
 
     bool sample_true_or_ivt(const Box &b) {
+        // For a plain equation, the corner sign test is cheaper than testing the
+        // center point, so try the IVT first.
+        if (rel.ast->op == Op::Eq && check_ivt(*rel.ast, b)) return true;
         if (point_true(0.5 * (b.x0 + b.x1), 0.5 * (b.y0 + b.y1))) return true;
-        return check_ivt(*rel.ast, b);
+        if (rel.ast->op != Op::Eq && check_ivt(*rel.ast, b)) return true;
+        return false;
     }
 
     void pass1(int j0, int j1, int i0, int i1) {
@@ -422,12 +426,14 @@ struct ImplicitRenderer {
     }
 
     // Returns 0 = no solution in box, 1 = solution found, 2 = unresolved.
-    int refine_box(const Box &b, int depth) {
+    int refine_box(const Box &b, int depth, bool known_uncertain = false) {
         if (expired()) return 2;
         if (++nodes_used > max_nodes) return 2;
-        Tri t = eval_at(*rel.ast, box_args(b));
-        if (t == TRI_TRUE) return 1;
-        if (t == TRI_FALSE) return 0;
+        if (!known_uncertain) {
+            Tri t = eval_at(*rel.ast, box_args(b));
+            if (t == TRI_TRUE) return 1;
+            if (t == TRI_FALSE) return 0;
+        }
         if (sample_true_or_ivt(b)) return 1;
         if (depth >= MAX_DEPTH) return 2;
         // Use an asymmetric split so that domain boundaries at simple coordinates (for
@@ -461,13 +467,21 @@ struct ImplicitRenderer {
                 // unbounded value range. Do not spend the per-pixel budget
                 // subdividing it forever: leave the pixel undecided.
                 if (std::isnan(ylo) || std::isnan(yhi) || (ylo <= -1e150 && yhi >= 1e150)) { state[idx] = 0; return; }
+                // One-sided vertical asymptotes: fill the pixels between the
+                // finite bound and the divergence, matching the reference
+                // renderer's treatment of such columns.
+                if ((yhi >= 1e150 || ylo <= -1e150) && !(yhi < b.y0 || ylo > b.y1)) {
+                    state[idx] = 1; return;
+                }
             }
         }
         nodes_used = 0;
-        int r = refine_box(b, 0);
+        int r = refine_box(b, 0, true);
         if (r == 1) state[idx] = 1;
         else if (r == 0) state[idx] = 2;
-        else { state[idx] = 0; unresolved.push_back({j, i}); }
+        else {
+            state[idx] = 0; unresolved.push_back({j, i});
+        }
     }
 
     void run(RenderResult &res) {
@@ -584,12 +598,14 @@ struct ParametricRenderer {
     static std::vector<std::pair<double, double>> subdivide0_int(double a, double b) {
         std::vector<std::pair<double, double>> out;
         auto push = [&](double l, double h) {
+            if (!std::isfinite(l) || !std::isfinite(h)) return;
             if (!(l <= h)) return;
             if (h - l == 1.0) return;
             if (!out.empty() && out.back().first == l && out.back().second == h) return;
             out.push_back({l, h});
         };
         push(a, a); push(a, b); push(b, b);
+        if (out.empty()) out.push_back({0.0, 0.0});
         return out;
     }
     static std::vector<std::pair<double, double>> subdivide1_int(double a, double b) {
@@ -617,8 +633,16 @@ struct ParametricRenderer {
         Tri pred = TRI_TRUE;
         if (rel.predicate) { ++eval_count; pred = eval_bool(*rel.predicate, args); if (pred == TRI_FALSE) return; }
         ++eval_count;
-        IVal xv = eval_real(*rel.fx, args);
-        IVal yv = eval_real(*rel.fy, args);
+        IVal xv, yv;
+        if (rel.fx->op == Op::Re && rel.fy->op == Op::Im &&
+            rel.fx->args.size() == 1 && rel.fy->args.size() == 1 &&
+            expr_structurally_equal(*rel.fx->args[0], *rel.fy->args[0])) {
+            CVal z = eval_complex(*rel.fx->args[0], args);
+            xv = z.re; yv = z.im;
+        } else {
+            xv = eval_real(*rel.fx, args);
+            yv = eval_real(*rel.fy, args);
+        }
         if (xv.def == DEF_NONE || yv.def == DEF_NONE) return;
         if (!arb_valid(xv.a.raw()) || !arb_valid(yv.a.raw())) return;
         double xlo, xhi, ylo, yhi; bounds_d(xv.a.raw(), xlo, xhi); bounds_d(yv.a.raw(), ylo, yhi);
@@ -667,6 +691,14 @@ struct ParametricRenderer {
     void run(RenderResult &res, double t_min, double t_max, int chunks) {
         if (!(std::isfinite(t_min) && std::isfinite(t_max) && t_max > t_min)) { t_min = 0.0; t_max = 6.283185307179586; }
         if (chunks < 1) chunks = 1;
+        if (has_m) {
+            if (!std::isfinite(m_lo)) m_lo = std::isfinite(m_hi) ? m_hi - 24.0 : -12.0;
+            if (!std::isfinite(m_hi)) m_hi = std::isfinite(m_lo) ? m_lo + 24.0 : 12.0;
+        }
+        if (has_n) {
+            if (!std::isfinite(n_lo)) n_lo = std::isfinite(n_hi) ? n_hi - 24.0 : -12.0;
+            if (!std::isfinite(n_hi)) n_hi = std::isfinite(n_lo) ? n_lo + 24.0 : 12.0;
+        }
         std::vector<std::pair<double, double>> ms, ns;
         if (has_m) ms = subdivide0_int(m_lo, m_hi); else ms.push_back({0.0, 0.0});
         if (has_n) ns = subdivide0_int(n_lo, n_hi); else ns.push_back({0.0, 0.0});

@@ -161,7 +161,7 @@ These are CLI/bridge measurements for single independent renders. Concurrent web
 
 ## Upstream Tracking
 
-The upstream snapshot is locked in `upstream.lock.json` (commit `03e878aa176f141c90af264ba5a3a6a70ce6ff47`, upstream version `2.3.1`).
+The upstream snapshot is locked in `upstream.lock.json` (commit `4e55c288f2b5146403f4eede221bc3711b5c7077`, upstream version `2.7.0`).
 
 ```bash
 python scripts/track_upstream.py status

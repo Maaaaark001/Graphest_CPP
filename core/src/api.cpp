@@ -13,9 +13,9 @@
 using namespace gp;
 
 namespace {
-constexpr const char *kVersion = "0.5.0";
-constexpr const char *kUpstreamCommit = "f4bab6dc264cbf096ae747fce4509a9994104be1";
-constexpr const char *kUpstreamVersion = "2.5.0";
+constexpr const char *kVersion = "0.6.0";
+constexpr const char *kUpstreamCommit = "4e55c288f2b5146403f4eede221bc3711b5c7077";
+constexpr const char *kUpstreamVersion = "2.7.0";
 
 char *dup_cstr(const std::string &s) {
     char *p = (char *)std::malloc(s.size() + 1);

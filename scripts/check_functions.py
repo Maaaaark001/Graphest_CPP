@@ -14,22 +14,28 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONTEXT = ROOT / "upstream" / "graphest-f4bab6d" / "rust" / "src" / "context.rs"
+CONTEXT = ROOT / "upstream" / "graphest-4e55c28" / "rust" / "src" / "context.rs"
 CLI = ROOT / "build" / "core" / "graphest-core.exe"
 
-IDENT = re.compile(r"^[A-Za-z_\u0370-\u03ff][A-Za-z0-9_'\u0370-\u03ff]*$|^[\u0370-\u03ff]+$")
+IDENT = re.compile(r"^[A-Za-z_\u0370-\u03ff√][A-Za-z0-9_'\u0370-\u03ff]*$|^[\u0370-\u03ff√]+$")
 
 
 def extract() -> list[dict]:
     src = CONTEXT.read_text(encoding="utf-8")
     defs: list[dict] = []
-    for m in re.finditer(r'\.def\(\s*"((?:[^"\\]|\\.)*)"\s*,', src):
-        name = m.group(1)
-        tail = src[m.end(): m.end() + 400]
+    pat = re.compile(r'\.def\(\s*(?:\[([^\]]*)\]|"((?:[^"\\]|\\.)*)")\s*,', re.S)
+    for m in pat.finditer(src):
+        names = (re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
+                 if m.group(1) is not None else [m.group(2)])
+        tail = src[m.end(): m.end() + 500]
         kind = "unknown"
         arity = 0
         if "Def::unary_of_recip" in tail:
             kind, arity = "unary_of_recip", 1
+        elif "Def::recip_of_unary" in tail:
+            kind, arity = "recip_of_unary", 1
+        elif "Def::recip_of_binary" in tail:
+            kind, arity = "recip_of_binary", 2
         elif "Def::unary(" in tail:
             kind, arity = "unary", 1
         elif "Def::binary_of_recip" in tail:
@@ -52,7 +58,8 @@ def extract() -> list[dict]:
             am = re.search(r"arity:\s*(\d+)", tail)
             kind = "Function"
             arity = int(am.group(1)) if am else 1
-        defs.append({"name": name, "kind": kind, "arity": arity})
+        for name in names:
+            defs.append({"name": name, "kind": kind, "arity": arity})
     return defs
 
 

@@ -1,4 +1,6 @@
 #include "expr.hpp"
+#include <flint/acb.h>
+#include <flint/acb_elliptic.h>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -20,7 +22,7 @@ enum class Tok {
     End, Number, Ident, Plus, Minus, Star, Slash, Caret, DoubleCaret,
     LParen, RParen, LBracket, RBracket, Comma, Bar,
     Eq, Ne, Lt, Le, Gt, Ge, Not, And, Or,
-    FloorL, FloorR, CeilL, CeilR, SqrtTok, Tilde
+    FloorL, FloorR, CeilL, CeilR, Tilde
 };
 
 struct Token {
@@ -78,7 +80,7 @@ std::vector<Token> lex(const std::string &src) {
         if (starts_with(src, i, "⌋")) { push(Tok::FloorR, 3); continue; }
         if (starts_with(src, i, "⌈")) { push(Tok::CeilL, 3); continue; }
         if (starts_with(src, i, "⌉")) { push(Tok::CeilR, 3); continue; }
-        if (starts_with(src, i, "√")) { push(Tok::SqrtTok, 3); continue; }
+        if (starts_with(src, i, "√")) { push(Tok::Ident, 3); continue; }
         // Unicode superscripts: x² -> x^2, x⁻¹ -> x^(-1).
         {
             auto sup_digit = [&](size_t k, int &len) -> char {
@@ -187,7 +189,8 @@ std::string canonical_name(const std::string &raw) {
         {"sign", "sgn"}, {"sgn", "sgn"}, {"abs", "abs"}, {"lambertW", "W"},
         {"polygamma", "psi"}, {"Zeta", "zeta"},
         {"BesselJ", "J"}, {"BesselY", "Y"}, {"BesselI", "I"}, {"BesselK", "K"},
-        {"EllipticK", "K"}, {"EllipticE", "E"}, {"EllipticF", "F"}, {"EllipticPi", "Pi"},
+        {"EllipticK", "K"}, {"EllipticE", "E"}, {"EllipticF", "F"}, {"EllipticFInc", "F"},
+        {"EllipticPi", "Pi"}, {"√", "sqrt"},
         {"FresnelS", "S"}, {"FresnelC", "C"},
         {"LambertW", "W"}, {"BetaInc", "Beta"}, {"BetaIncReg", "I"}, {"ExpIntegralE", "En"},
     };
@@ -231,7 +234,7 @@ static const std::map<std::string, FuncSpec> kFuncTable = {
     {"Gamma", {Op::Gamma, 1, 2}}, {"GammaInc", {Op::GammaInc, 2, 2}}, {"gammaInc", {Op::GammaIncLower, 2, 2}},
     {"P", {Op::GammaIncLowerReg, 2, 2}}, {"Q", {Op::GammaIncReg, 2, 2}},
     {"Beta", {Op::Beta, 2, 3}}, {"logGamma", {Op::LnGamma, 1, 1}}, {"digamma", {Op::Digamma, 1, 1}},
-    {"psi", {Op::Digamma, 1, 2}}, {"zeta", {Op::Zeta, 1, 1}}, {"J", {Op::BesselJ, 2, 2}},
+    {"psi", {Op::Digamma, 1, 2}}, {"zeta", {Op::Zeta, 1, 2}}, {"J", {Op::BesselJ, 2, 2}},
     {"Y", {Op::BesselY, 2, 2}}, {"I", {Op::BesselI, 2, 3}}, {"K", {Op::EllipticK, 1, 2}},
     {"Ai", {Op::AiryAi, 1, 1}}, {"Ai'", {Op::AiryAiP, 1, 1}}, {"Bi", {Op::AiryBi, 1, 1}}, {"Bi'", {Op::AiryBiP, 1, 1}},
     {"E", {Op::EllipticE, 1, 2}}, {"F", {Op::EllipticF, 2, 2}},
@@ -292,6 +295,7 @@ bool resolve_call(const std::string &raw, size_t argc, Op &op, std::string &err)
     if (n == "Beta") { if (argc == 2) { op = Op::Beta; return true; } if (argc == 3) { op = Op::BetaInc; return true; } need(2, 3); return false; }
     if (n == "Gamma") { if (argc == 1) { op = Op::Gamma; return true; } if (argc == 2) { op = Op::GammaInc; return true; } need(1, 2); return false; }
     if (n == "psi") { if (argc == 1) { op = Op::Digamma; return true; } if (argc == 2) { op = Op::PolyGamma; return true; } need(1, 2); return false; }
+    if (n == "zeta") { if (argc == 1) { op = Op::Zeta; return true; } if (argc == 2) { op = Op::HurwitzZeta; return true; } need(1, 2); return false; }
     if (n == "W") { if (argc == 1 || argc == 2) { op = Op::LambertW; return true; } need(1, 2); return false; }
     if (n == "log") { if (argc == 1) { op = Op::Log; return true; } if (argc == 2) { op = Op::LogBase; return true; } need(1, 2); return false; }
     if (n == "gamma" || n == "γ") { if (argc == 2) { op = Op::GammaIncLower; return true; } err = "expects 1 (constant multiple) or 2 arguments"; return false; }
@@ -309,8 +313,6 @@ bool real_only_op(Op op) {
     case Op::Max: case Op::Min: case Op::Hypot: case Op::Atan2: case Op::RankedMin: case Op::RankedMax:
     case Op::ErfInv: case Op::ErfcInv: case Op::ExpIntegralE:
     case Op::InverseGammaIncReg: case Op::InverseGammaIncLowerReg: case Op::InverseBetaIncReg:
-    case Op::JacobiSN: case Op::JacobiCN: case Op::JacobiDN: case Op::JacobiNS: case Op::JacobiNC: case Op::JacobiND:
-    case Op::JacobiSC: case Op::JacobiSD: case Op::JacobiCS: case Op::JacobiCD: case Op::JacobiDS: case Op::JacobiDC:
     case Op::InverseJacobiCD: case Op::InverseJacobiCN: case Op::InverseJacobiDN:
     case Op::InverseJacobiSC: case Op::InverseJacobiSD: case Op::InverseJacobiSN:
         return true;
@@ -470,7 +472,7 @@ struct Parser {
     bool starts_primary() {
         Tok k = cur().kind;
         return k == Tok::Number || k == Tok::Ident || k == Tok::LParen || (k == Tok::Bar && bar_depth == 0) ||
-               k == Tok::FloorL || k == Tok::CeilL || k == Tok::SqrtTok;
+               k == Tok::FloorL || k == Tok::CeilL;
     }
 
     ExprPtr parse_mul() {
@@ -505,12 +507,6 @@ struct Parser {
             ExprPtr x = parse_unary(); if (!x) return nullptr;
             x = require_numeric(x); if (!x) return nullptr;
             return mk(Op::Conj, {x}, t.start, x->end, x->type);
-        }
-        if (at(Tok::SqrtTok)) {
-            Token t = take();
-            ExprPtr x = parse_unary(); if (!x) return nullptr;
-            x = require_numeric(x); if (!x) return nullptr;
-            return mk(Op::Sqrt, {x}, t.start, x->end, x->type);
         }
         return parse_power();
     }
@@ -602,11 +598,46 @@ struct Parser {
                 if (key == "if") {
                     std::vector<ExprPtr> args; int lp, rp;
                     if (!parse_call_args(args, lp, rp)) return nullptr;
-                    if (args.size() != 3) return fail(t.start, rp, "function `if` expects 3 arguments"), nullptr;
-                    args[0] = require_bool(args[0]); if (!args[0]) return nullptr;
-                    if (args[1]->type != args[2]->type || (args[1]->type != ValType::Real && args[1]->type != ValType::Complex && args[1]->type != ValType::Bool))
-                        return fail(t.start, rp, "branches of `if` must have the same type"), nullptr;
-                    return mk(Op::If, args, t.start, rp, args[1]->type);
+                    if (args.size() < 2) return fail(t.start, rp, "function `if` expects at least 2 arguments"), nullptr;
+                    size_t n = args.size(), pairs = n / 2;
+                    bool has_else = (n % 2 == 1);
+                    for (size_t i = 0; i < pairs; ++i) {
+                        args[2 * i] = require_bool(args[2 * i]);
+                        if (!args[2 * i]) return nullptr;
+                    }
+                    bool any_bool = false, any_complex = false;
+                    auto consider = [&](const ExprPtr &v) -> bool {
+                        if (v->type == ValType::Bool) { any_bool = true; return true; }
+                        if (v->type == ValType::Real) return true;
+                        if (v->type == ValType::Complex) { any_complex = true; return true; }
+                        return false;
+                    };
+                    for (size_t i = 0; i < pairs; ++i) {
+                        if (!consider(args[2 * i + 1]))
+                            return fail(t.start, rp, "branches of `if` must be real or complex"), nullptr;
+                    }
+                    if (has_else) {
+                        if (!consider(args[n - 1]))
+                            return fail(t.start, rp, "branches of `if` must be real or complex"), nullptr;
+                    }
+                    if (any_bool) {
+                        if (!has_else) return fail(t.start, rp, "branches of `if` must have the same type"), nullptr;
+                        for (size_t i = 0; i < pairs; ++i)
+                            if (args[2 * i + 1]->type != ValType::Bool)
+                                return fail(t.start, rp, "branches of `if` must have the same type"), nullptr;
+                        if (args[n - 1]->type != ValType::Bool)
+                            return fail(t.start, rp, "branches of `if` must have the same type"), nullptr;
+                    } else if (any_complex) {
+                        // real and complex branches can be mixed; real values are promoted
+                    }
+                    ValType result = any_bool ? ValType::Bool : (any_complex ? ValType::Complex : ValType::Real);
+                    ExprPtr acc;
+                    if (has_else) acc = args[n - 1];
+                    else acc = mk(Op::Undefined, {}, rp, rp, result);
+                    for (size_t i = pairs; i-- > 0;) {
+                        acc = mk(Op::If, {args[2 * i], args[2 * i + 1], acc}, t.start, rp, result);
+                    }
+                    return acc;
                 }
                 if (key == "list") {
                     std::vector<ExprPtr> args; int lp, rp;
@@ -1209,6 +1240,66 @@ bool period_of(const Expr &e, VarId v, double &period) {
             double p; if (period_of(*e.args[0], v, p)) { period = p; return true; }
         }
         period = NAN; return false;
+    }
+    case Op::JacobiSN: case Op::JacobiCN: case Op::JacobiDN: case Op::JacobiNS:
+    case Op::JacobiNC: case Op::JacobiND: case Op::JacobiSC: case Op::JacobiSD:
+    case Op::JacobiCS: case Op::JacobiCD: case Op::JacobiDS: case Op::JacobiDC: {
+        Arb a, b;
+        if (!is_affine_in(*e.args[0], v, a, b) || is_zero_arb(a.raw())) { period = NAN; return false; }
+        if (expr_contains_any_var(*e.args[1])) { period = NAN; return false; }
+        Args noargs; IVal mv = eval_real(*e.args[1], noargs);
+        if (mv.def != DEF_FULL) { period = NAN; return false; }
+        double mlo, mhi; bounds_d(mv.a.raw(), mlo, mhi);
+        if (!std::isfinite(mlo) || !std::isfinite(mhi)) { period = NAN; return false; }
+        double mval = 0.5 * (mlo + mhi);
+        bool reciproc = false;
+        if (mhi < 1.0) reciproc = false;
+        else if (mlo > 1.0) reciproc = true;
+        else { period = NAN; return false; }
+        auto pq = [&](Op op, int &p, int &q) {
+            // C=0, D=1, N=2, S=3
+            switch (op) {
+            case Op::JacobiSN: p = 3; q = 2; break;
+            case Op::JacobiCN: p = 0; q = 2; break;
+            case Op::JacobiDN: p = 1; q = 2; break;
+            case Op::JacobiNS: p = 2; q = 3; break;
+            case Op::JacobiNC: p = 2; q = 0; break;
+            case Op::JacobiND: p = 2; q = 1; break;
+            case Op::JacobiSC: p = 3; q = 0; break;
+            case Op::JacobiSD: p = 3; q = 1; break;
+            case Op::JacobiCS: p = 0; q = 3; break;
+            case Op::JacobiCD: p = 0; q = 1; break;
+            case Op::JacobiDS: p = 1; q = 3; break;
+            default: p = 1; q = 0; break; // DC
+            }
+        };
+        int p, q; pq(e.op, p, q);
+        int c;
+        if (!reciproc) {
+            c = ((p == 0 && q == 3) || (p == 3 && q == 0) || (p == 1 && q == 2) || (p == 2 && q == 1)) ? 2 : 4;
+        } else {
+            c = ((p == 0 && q == 2) || (p == 2 && q == 0) || (p == 1 && q == 3) || (p == 3 && q == 1)) ? 2 : 4;
+        }
+        acb_t cm, kout; acb_init(cm); acb_init(kout);
+        if (!reciproc) {
+            acb_set_d(cm, mval);
+        } else {
+            acb_set_d(cm, 1.0 / mval);
+        }
+        acb_elliptic_k(kout, cm, PREC);
+        Arb kreal; acb_get_real(kreal.raw(), kout);
+        double kd = 0.0;
+        if (acb_is_finite(kout) && arb_valid(kreal.raw())) {
+            double kl, kh; bounds_d(kreal.raw(), kl, kh); kd = 0.5 * (kl + kh);
+        }
+        acb_clear(cm); acb_clear(kout);
+        if (!std::isfinite(kd) || kd <= 0.0) { period = NAN; return false; }
+        double per = c * kd;
+        if (reciproc) per /= std::sqrt(mval);
+        double ad = std::fabs(approx_d(a.raw()));
+        if (!(ad > 0.0) || !std::isfinite(ad)) { period = NAN; return false; }
+        period = per / ad;
+        return true;
     }
     case Op::If: {
         // condition, then, else: combine branches and condition
@@ -1847,6 +1938,7 @@ std::string dump_expr(const Expr &e) {
         case Op::Erfc: name="erfc"; break; case Op::Erfi: name="erfi"; break; case Op::ErfInv: name="erfInv"; break;
         case Op::ErfcInv: name="erfcInv"; break; case Op::Gamma: name="Gamma"; break; case Op::LnGamma: name="logGamma"; break;
         case Op::Digamma: name="digamma"; break; case Op::PolyGamma: name="polygamma"; break; case Op::Zeta: name="zeta"; break;
+        case Op::HurwitzZeta: name="hurwitzZeta"; break; case Op::Undefined: name="undefined"; break;
         case Op::Beta: name="Beta"; break; case Op::GammaInc: name="GammaInc"; break; case Op::GammaIncLower: name="GammaIncLower"; break;
         case Op::GammaIncReg: name="Q"; break; case Op::GammaIncLowerReg: name="P"; break;
         case Op::BesselJ: name="besselJ"; break; case Op::BesselY: name="besselY"; break; case Op::BesselI: name="besselI"; break;

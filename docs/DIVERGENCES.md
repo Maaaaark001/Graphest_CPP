@@ -1,6 +1,6 @@
 # Intentional divergences from upstream
 
-Upstream reference: `upstream/graphest-f4bab6d` (v2.5.0, commit `f4bab6d`).
+Upstream reference: `upstream/graphest-4e55c28` (v2.7.0, commit `4e55c288f2b5146403f4eede221bc3711b5c7077`).
 
 These are places where the C++ port does not reproduce upstream Rust code
 literally, because the alternative is tighter, faster or more robust while the

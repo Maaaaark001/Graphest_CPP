@@ -63,7 +63,7 @@
     TokenKind.RCeil, TokenKind.RFloor, TokenKind.RParen, TokenKind.Space,
   ]);
 
-  const IDENTIFIER = /^\p{Alphabetic}[\p{Alphabetic}\p{N}'⁻]*/u;
+  const IDENTIFIER = /^(?:√|\p{Alphabetic}[\p{Alphabetic}\p{N}'⁻]*)/u;
   const NUMBER_LITERAL = /^(?:\d+\.?\d*|\.\d+)/;
 
   function* tokenize(rel) {
@@ -150,7 +150,7 @@
     ['csc⁻¹', [1, 1]], ['dc', [2, 2]], ['dn', [2, 2]], ['ds', [2, 2]],
     ['erf', [1, 1]], ['erfc', [1, 1]], ['erfc⁻¹', [1, 1]], ['erfi', [1, 1]],
     ['erf⁻¹', [1, 1]], ['exp', [1, 1]], ['floor', [1, 1]], ['gamma', [2, 2]],
-    ['gcd', [2, Infinity]], ['if', [3, 3]], ['largest', [2, 2]],
+    ['gcd', [2, Infinity]], ['if', [2, Infinity]], ['largest', [2, 2]],
     ['lcm', [2, Infinity]], ['li', [1, 1]], ['log', [1, 2]],
     ['logGamma', [1, 1]], ['logΓ', [1, 1]], ['max', [2, Infinity]],
     ['min', [2, Infinity]], ['mod', [2, 2]], ['nc', [2, 2]], ['nd', [2, 2]],
@@ -159,8 +159,9 @@
     ['sec⁻¹', [1, 1]], ['sgn', [1, 1]], ['sin', [1, 1]], ['sinc', [1, 1]],
     ['sinh', [1, 1]], ['sinh⁻¹', [1, 1]], ['sin⁻¹', [1, 1]], ['smallest', [2, 2]],
     ['sn', [2, 2]], ['sqrt', [1, 1]], ['tan', [1, 1]], ['tanh', [1, 1]],
-    ['tanh⁻¹', [1, 1]], ['tan⁻¹', [1, 1]], ['zeta', [1, 1]], ['Β', [2, 3]],
-    ['Γ', [1, 2]], ['Π', [2, 3]], ['γ', [2, 2]], ['ζ', [1, 1]], ['ψ', [1, 2]],
+    ['tanh⁻¹', [1, 1]], ['tan⁻¹', [1, 1]], ['zeta', [1, 2]], ['Β', [2, 3]],
+    ['Γ', [1, 2]], ['Π', [2, 3]], ['γ', [2, 2]], ['ζ', [1, 2]], ['ψ', [1, 2]],
+    ['√', [1, 1]],
   ]);
 
   function isFunctionApplication(name, argumentCount) {
@@ -587,7 +588,7 @@
     KeyH: 'η', KeyI: 'ι', KeyK: 'κ', KeyL: 'λ', KeyM: 'μ', KeyN: 'ν', KeyO: 'ο',
     KeyP: 'π', KeyQ: 'θ', KeyR: 'ρ', KeyS: 'σ', KeyT: 'τ', KeyU: 'υ', KeyW: 'ω',
     KeyX: 'ξ', KeyY: 'ψ', KeyZ: 'ζ', Minus: '⁻¹', Comma: '≤', Period: '≥',
-    Digit1: '¬', Digit7: '∧', Backslash: '∨', BracketLeft: '⌊', BracketRight: '⌋',
+    Digit1: '¬', Digit2: '√', Digit7: '∧', Backslash: '∨', BracketLeft: '⌊', BracketRight: '⌋',
   };
   const SHIFT_ALT_SYMBOLS = {
     KeyA: 'Α', KeyB: 'Β', KeyC: 'Χ', KeyD: 'Δ', KeyE: 'Ε', KeyF: 'Φ', KeyG: 'Γ',

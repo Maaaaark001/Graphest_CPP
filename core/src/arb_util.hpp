@@ -64,9 +64,14 @@ inline Arb make_interval(double lo, double hi) {
         return r;
     }
     if (!std::isfinite(lo) || !std::isfinite(hi)) {
+        if (std::isnan(lo) || std::isnan(hi)) {
+            arb_zero_pm_inf(r.v);
+            return r;
+        }
         arf_t a, b;
         arf_init(a); arf_init(b);
-        arf_set_d(a, lo); arf_set_d(b, hi);
+        if (std::isinf(lo) && lo < 0.0) arf_neg_inf(a); else arf_set_d(a, lo);
+        if (std::isinf(hi) && hi > 0.0) arf_pos_inf(b); else arf_set_d(b, hi);
         arb_set_interval_arf(r.v, a, b, PREC);
         arf_clear(a); arf_clear(b);
         return r;

@@ -6,10 +6,10 @@
 |---|---|
 | 上游仓库 | https://github.com/unageek/graphest.git |
 | 分支 | `main` |
-| 上游 commit | `f4bab6dc264cbf096ae747fce4509a9994104be1` |
-| 上游版本 | `2.5.0` |
-| 本地快照 | `upstream/f4bab6d.zip` (6,434,155 bytes, sha256 `9a13ab087e18fd78d83fa3e20313ef3b3989d0be675e3f07b2d0a15a957d053b`) |
-| 本移植版本 | `0.5.0` |
+| 上游 commit | `4e55c288f2b5146403f4eede221bc3711b5c7077` |
+| 上游版本 | `2.7.0` |
+| 本地快照 | `upstream/4e55c28.zip` (7,288,764 bytes, sha256 `4572a72a690279666a4630df88fee97d3b6f1d2c665a9f88cf2979b9aa48f3df`) |
+| 本移植版本 | `0.6.0` |
 | 锁文件 | `upstream.lock.json` |
 | 内核常量 | `core/src/api.cpp` 中的 `kUpstreamCommit`/`kUpstreamVersion` |
 | 运行时接口 | `GET /api/health` 返回 `upstream`（短哈希）及 `upstream_commit`/`upstream_version` |
@@ -21,7 +21,7 @@
 | `relation.rs`, `parse.rs`, `visit.rs` | `expr.hpp`, `parser.cpp` | 关系语言、Unicode 运算符、隐式乘法、上游完整函数表与别名、复数归一化（`exp(i r)`、`Re/Im/Conj` 展开）、隐式/显式/参数/极坐标归一化、`t=E(x,y)` 消元与自由参数范围推断、hash-cons。 |
 | `interval_set.rs`, `arb_interval_set_ops.rs`, `arb.rs` | `arb_util.hpp`, `eval.cpp` | 本项目没有逐行移植 interval-set/静态项缓存，而是用 AST 区间求值 + 定义域标记 + Acb 复数求值 + 求值缓存 + 四叉树细分；这是可靠性和性能差异的主要来源。 |
 | `graph/implicit.rs`, `graph/explicit.rs` | `render.cpp` (`ImplicitRenderer`) | 四叉树可靠分类 + 中心/四角采样 + IVT + 自适应二次细分；显式关系共用隐式路径并带极点快速判定；多线程按水平条带拆分；自由 `t/m/n` 通过采样/整数枚举合并掩码。 |
-| `graph/parametric.rs`, `block.rs`, `param_range.rs` | `render.cpp` (`ParametricRenderer`) | 与上游一致的 `(m, n, t)` 块细分：先整数参数 `m`→`n` 再实数 `t`，整数细分点用 `subdivision_point`（四舍五入、远离零），宽度为 1 的整数区间丢弃，单像素且谓词确定时整块标 True；自由整数参数 `m/n` 的整数域由关系的比较合取项推断（`param_range.rs` 的完整周期性分析仍未移植，无界参数靠超时收敛）。 |
+| `graph/parametric.rs`, `block.rs`, `param_range.rs` | `render.cpp` (`ParametricRenderer`) | 与上游一致的 `(m, n, t)` 块细分：先整数参数 `m`→`n` 再实数 `t`，整数细分点用 `subdivision_point`（四舍五入、远离零），宽度为 1 的整数区间丢弃，单像素且谓词确定时整块标 True；自由整数参数 `m/n` 的整数域由关系的比较合取项推断（`param_range.rs` 的完整周期性分析仍未移植；无界整数参数使用有限窗口 ±12/24 枚举并剪枝）。 |
 | CLI / PNG 输出 / 图像合成 | `api.cpp`, `render.cpp`, `main.cpp` | C ABI + RGBA-alpha PNG（透明底、alpha 覆盖率）+ 统计 JSON。 |
 | Electron 前端 (`src/`, `fonts/`) | `web/` + `backend/server.py` | 零构建 Web UI + 本地 Python HTTP 服务器，无 Electron/WebView/npm 依赖；含预览范围面板与导出对话框。 |
 | 示例与文档 | `backend/examples.json`, `tests/data/examples_md.json`, `scripts/extract_examples_md.py`, `docs/`, `README.md` | 26 个可渲染示例；上游 Examples.md 全量 48 条回归快照；API/架构/限制说明；`start.bat`/`start.sh` 一键启动。 |
@@ -32,7 +32,7 @@
 
 ## 与上游 Rust 渲染器的像素对等（parity）
 
-`scripts/parity.py` 用上游 `rust/tests/graph_tests/*.rs` 的 282 个用例（表达式 + 参数 + 参考 PNG）逐个渲染本项目的 PNG 并逐像素比较：
+`scripts/parity.py` 用上游 `rust/tests/graph_tests/*.rs` 的 312 个用例（表达式 + 参数 + 参考 PNG）逐个渲染本项目的 PNG 并逐像素比较：
 
 ```bash
 python scripts/parity.py                      # 全量
@@ -40,7 +40,14 @@ python scripts/parity.py --file pad --diff-dir build/parity_diff
 python scripts/parity.py --id t_159a7516... --diff-dir build/parity_diff
 ```
 
-最近一次全量结果（2026-12-27，`f4bab6d` 参考图）：282 个用例全部渲染成功，34 个逐像素一致，0 失败，平均像素匹配 99.345%。分类：`constant` 3/3、`dilate` 7/7、`pen_size` 4/4、`pad` 4/4、`ssaa` 6/8 完全一致；`explicit` 99.7%、`parametric` 99.7%、`polar` 99.8%、`examples` 97.05%、`implicit` 95.6%、`functions` 99.34%。本轮收紧特函数区间包络：`ψ`/`ψ(2,x)` 用分支单调性端点包络（`ψ(x)` 77.5%→99.0%）；`Li_s(x)`（s>0）单调端点包络（`Li(3,x)` 2.6%→100%）；不完全椭圆积分 `F/E/Π` 用单调性与奇偶性端点包络（`Π(2,x,3/10)` 49.0%→99.4%，`E(x,1)` 100%，`Π(1/2,x,3/10)` 100%）；去掉 `Γ(a,x)` 对非正整数 `a` 的提前退出（`Γ(-1,x)` 49.9%→99.0%）。`root(...)` 的三点改造：系数用 `arb_is_exact` 判定精确性（`root([-1,0,x],1)` 由整幅蓝变为 99.9%）、二次判别式判空（无实根返回空集而不是整条带）、区间系数候选根改用区间牛顿法 + 符号二分定位（`root([x,-3,0,1],1)∨…` 0%→49.7%→99.8%，另两例 99.4%/99.9%）。`Li_s(x)`（s 为非正整数）改用 Eulerian 有理式 + 紧致 double 区间算术，x > 1 的分支也能画出（`Li(-1,x)` 99.71%→99.90%，`Li(-2,x)` →99.90%，`Li(-1,1/x)` 99.75%→99.79%，`Li(3,x)` 100%）；跨越 x = 1 的盒子仍按旧路径处理（取值是两段不相交区间的并，单个 Arb 区间无法表示）。剩余差异：`root(...)` 现在先看判别式——判别式在系数区间上恒负的盒子直接返回空集（该族里每个多项式只有一个实根，`k ≥ 2` 不存在），`root([x,-3,0,1],1)∨root([x,-3,0,1],2)` 因此从 49.7% 升到 99.8%，剩 0.2% 是 8 s 预算没细分的格子（区间系数求值每次 ~20 µs，要跑满 1035×588 需降到 double 区间算术）、`gcd` 的区间扩展（上游 `interval_set_ops.rs` 的 Euclid 链）、`Li` 在 s ≤ 0 与 x > 1、隐式关系的分支跟踪与 `explicit.rs` 的像素判定时机（如 `y = sin(x)` 在 x≈1e15 处上游因 f64 区间精度给出蓝色带），以及大量 99.90% 用例共享的“单行/单列差一像素”边界约定（`y = abs(x)`：参考图线宽 3 px，我们 2 px），最后是前端 10 项差距（见 `docs/FRONTEND_PARITY.md`）。
+最近一次全量结果（2027-01-01，`4e55c28` v2.7.0 参考图）：312 个用例全部渲染成功，33 个逐像素一致，0 失败，平均像素匹配 99.348%（旧 282 用例均值 99.357%，高于 2.5.0 基线 99.345%；新增 30 用例均值 99.267%）。分类：`constant` 3/3、`dilate` 7/7、`pen_size` 4/4、`pad` 4/4、`ssaa` 6/8 完全一致；`examples` 97.25%、`explicit` 99.73%、`functions` 99.65%、`implicit` 96.01%、`parametric` 99.67%、`polar` 99.77%。
+
+本轮同步上游 2.7.0 并继续优化：
+
+- 功能同步：Hurwitz ζ（`zeta(s,a)`/`ζ(s,a)`）、`√(...)` 强制括号函数别名、多分支 `if`、`EllipticFInc` 别名、复数 Jacobi 椭圆函数与 Jacobi 周期推断、复数特殊函数（Gamma/Beta/erf/erfc/Fresnel/Ei/li/Si/Ci/Shi/Chi/PolyGamma/ζ/Li/Lambert W 多分支等）、部分复数特殊函数区间包络修复，以及移除 undecided 像素。
+- 求值与性能：对 FLINT `acb` 特殊函数在非点球上宽度爆炸的问题改用中心点值 + 一/二阶 Taylor 线性化包络（Gamma/logGamma/Beta/PolyGamma/不完全椭圆积分）；复数 Jacobi 增加参数缓存、半周期变换修正与 Taylor 包络（`|sn(x+i y,1/2+i√3/2)|=1` 99.98%/2s）；二参数 `Li` 用快速点值（Euler–Maclaurin Hurwitz ζ + 常数缓存）与实单调端点；实 `Π(x,4,3/10)` 按 `n` 分段单调 + 单侧垂直渐近线填充（74% 超时 → 99.84%/2s）；参数化无界整数参数采用有限窗口并剪枝（Γ/logΓ/li/Π/F 等从超时降到 0.1–5s）；显式关系补充一阶单侧渐近线的像素填充。
+- 前端与测试：`web/editor.js` 支持 `√` 词法/Alt+2/高亮、多分支 `if` 与 `zeta/ζ` 元数；`tests/data/examples_md.json` 用新 `Examples.md` 刷新（48 条，`√(` 语法）；`scripts/check_functions.py` 适配上游多别名 `.def([...])` 与 `recip_of_unary/binary`，102/102 上游可调用定义均可解析；34 个 Python 测试与 2107 项编辑器 JS 断言通过。
+- 剩余差异：参数/隐式密集曲线的像素级栅格化差（`Ci` 96.73%、`li` 96.12% 等细线偏移）、少量复杂隐式关系 10 s 预算（`x/cos(x)+...`、`Re ζ` 零点图）、`param_range.rs` 完整周期/准周期分析与上游 f64 精度语义、TS 渲染器的少量语法着色/化简细节，以及前端 10 项差距（见 `docs/FRONTEND_PARITY.md`）。
 
 ## 跟踪命令
 
@@ -82,6 +89,7 @@ python scripts/track_upstream.py download --commit <40位sha> --proxy http://127
 
 | 日期 | 上游 commit | 上游版本 | 本移植版本 | 备注 |
 |---|---|---|---|---|
+| 2027-01-01 | `4e55c28` | 2.7.0 | 0.6.0 | 同步上游 v2.7.0（Hurwitz ζ、`√(...)`、多分支 `if`、复数 Jacobi/特殊函数、Lambert W 多分支、移除 undecided 像素等）；优化特殊函数区间包络、复数 Jacobi、实/复 Li、实 Π 与参数渲染，示例回归刷新；全量 312 用例全部渲染成功、33 逐像素一致、0 失败、平均 99.348%（旧 282 均值 99.357%），34 Python 测试 + 2107 JS 断言通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | `root(...)` 区间系数加速：判别式在系数区间上恒负的盒子直接返回空集（该族每个多项式只有一个实根，`k ≥ 2` 不存在），`root([x,-3,0,1],1)∨root([x,-3,0,1],2)` 49.7%→99.8%；剩余未细分格子只受 8 s 预算限制。全量 282 用例 34 逐像素一致、平均 99.345%、0 失败。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 菜单访问键与触控缩放对齐上游：F10 打开/关闭「文件」菜单并归还焦点，Alt+F/G/W/H 打开对应菜单（文本输入框内的 Alt+字母仍为符号快捷键，`MenuBar.tsx:239,342-347`）；画布支持双指触控捏合按整级缩放（以两指中点为中心，`bindCanvas`）；解析错误时输入框带「按 Enter 查看错误详情」提示（消息本身仍实时显示）；`tests/ui_nav.py` 覆盖捏合与菜单访问键，`tests/ui_editor.py` 覆盖错误提示。33 个 Python 测试 + 2099 项编辑器 JS 断言 + 四个 Playwright UI 检查通过。 |
 | 2026-12-27 | `f4bab6d` | 2.5.0 | 0.5.0 | 主题与颜色对话框对齐上游：界面默认跟随系统 `prefers-color-scheme`，手动切换后才持久化；新增「图形 > 颜色…」对话框（`#colors-modal`，背景与坐标轴/网格颜色，色板 + CSS 颜色文本），颜色存入文档 `background`/`foreground`，预览与默认导出（`graphColorMap`）共用；导出背景新增「文档配色」并设为默认；`tests/ui_nav.py` 覆盖颜色对话框与系统主题。33 个 Python 测试 + 2099 项编辑器 JS 断言 + 四个 Playwright UI 检查通过。 |

@@ -1,7 +1,7 @@
 {
-  "upstream": "graphest-f4bab6d",
-  "count": 282,
-  "with_reference": 282,
+  "upstream": "graphest-4e55c28",
+  "count": 312,
+  "with_reference": 312,
   "cases": [
     {
       "id": "t_21454acd110d47bab4baeb8b4877a7c1",
@@ -25,7 +25,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "constant.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_21454acd110d47bab4baeb8b4877a7c1.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_21454acd110d47bab4baeb8b4877a7c1.png"
     },
     {
       "id": "t_1ea42308824249e8948e21b77c549805",
@@ -49,7 +49,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "constant.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1ea42308824249e8948e21b77c549805.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1ea42308824249e8948e21b77c549805.png"
     },
     {
       "id": "t_65654d086dde4597ad22a3d0802a9c6b",
@@ -73,7 +73,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "constant.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_65654d086dde4597ad22a3d0802a9c6b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_65654d086dde4597ad22a3d0802a9c6b.png"
     },
     {
       "id": "t_54cc8216d22149aaa67c853c772b6477",
@@ -97,7 +97,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "dilate.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_54cc8216d22149aaa67c853c772b6477.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_54cc8216d22149aaa67c853c772b6477.png"
     },
     {
       "id": "t_79611f10496d4bfa8ebe084ffd1240c8",
@@ -121,7 +121,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "dilate.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_79611f10496d4bfa8ebe084ffd1240c8.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_79611f10496d4bfa8ebe084ffd1240c8.png"
     },
     {
       "id": "t_b5b6122d0843477581498ca873716f00",
@@ -145,7 +145,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "dilate.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b5b6122d0843477581498ca873716f00.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b5b6122d0843477581498ca873716f00.png"
     },
     {
       "id": "t_007d72e733d944bfbf5c024ad4ea1ff8",
@@ -169,7 +169,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "dilate.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_007d72e733d944bfbf5c024ad4ea1ff8.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_007d72e733d944bfbf5c024ad4ea1ff8.png"
     },
     {
       "id": "t_b7ffc60468a74a70bd55201504f98801",
@@ -193,7 +193,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "dilate.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b7ffc60468a74a70bd55201504f98801.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b7ffc60468a74a70bd55201504f98801.png"
     },
     {
       "id": "t_f810bce2133b46ebb23fdd4c8bdc1d56",
@@ -217,7 +217,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "dilate.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_f810bce2133b46ebb23fdd4c8bdc1d56.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f810bce2133b46ebb23fdd4c8bdc1d56.png"
     },
     {
       "id": "t_63c475689a5643b4a8bb55177504e8a4",
@@ -241,7 +241,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "dilate.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_63c475689a5643b4a8bb55177504e8a4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_63c475689a5643b4a8bb55177504e8a4.png"
     },
     {
       "id": "t_b8b04a37eaf64d0491cc2b1e6ee7bb1b",
@@ -265,7 +265,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b8b04a37eaf64d0491cc2b1e6ee7bb1b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b8b04a37eaf64d0491cc2b1e6ee7bb1b.png"
     },
     {
       "id": "t_0b3b446edb104b2680bdb05fcdbef602",
@@ -289,7 +289,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0b3b446edb104b2680bdb05fcdbef602.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0b3b446edb104b2680bdb05fcdbef602.png"
     },
     {
       "id": "t_159a75165bcf4c009de61844eece145d",
@@ -313,11 +313,11 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_159a75165bcf4c009de61844eece145d.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_159a75165bcf4c009de61844eece145d.png"
     },
     {
       "id": "t_23ac7cf5b57d4c7388397379cd277762",
-      "expr": "|sin(sqrt(x^2 + y^2))| = |cos(x)|",
+      "expr": "|sin(√(x^2 + y^2))| = |cos(x)|",
       "extra_args": [],
       "bounds": [
         -10.0,
@@ -337,11 +337,11 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_23ac7cf5b57d4c7388397379cd277762.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_23ac7cf5b57d4c7388397379cd277762.png"
     },
     {
       "id": "t_402ef2fd017a41d088525e08fb27e03c",
-      "expr": "gcd(⌊x⌋, Γ(⌊sqrt(2⌊x⌋) + 1/2⌋)) ≤ 1 < x - 1",
+      "expr": "gcd(⌊x⌋, Γ(⌊√(2⌊x⌋) + 1/2⌋)) ≤ 1 < x - 1",
       "extra_args": [],
       "bounds": [
         0.0,
@@ -361,11 +361,11 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_402ef2fd017a41d088525e08fb27e03c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_402ef2fd017a41d088525e08fb27e03c.png"
     },
     {
       "id": "t_ba0d2f30668b421484f34cf614f52744",
-      "expr": "⌊x⌋^2 + ⌊y⌋^2 = ⌊sqrt(⌊x⌋^2 + ⌊y⌋^2)⌋^2",
+      "expr": "⌊x⌋^2 + ⌊y⌋^2 = ⌊√(⌊x⌋^2 + ⌊y⌋^2)⌋^2",
       "extra_args": [],
       "bounds": [
         -40.0,
@@ -385,7 +385,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ba0d2f30668b421484f34cf614f52744.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ba0d2f30668b421484f34cf614f52744.png"
     },
     {
       "id": "t_df0cd3aa1f02458689e59c6d5b383da7",
@@ -409,7 +409,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_df0cd3aa1f02458689e59c6d5b383da7.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_df0cd3aa1f02458689e59c6d5b383da7.png"
     },
     {
       "id": "t_305f167fd5ba4d0e8b6c5408f01cdab6",
@@ -433,7 +433,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_305f167fd5ba4d0e8b6c5408f01cdab6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_305f167fd5ba4d0e8b6c5408f01cdab6.png"
     },
     {
       "id": "t_f2c337b79a9843aa898fb494c3869916",
@@ -457,7 +457,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_f2c337b79a9843aa898fb494c3869916.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f2c337b79a9843aa898fb494c3869916.png"
     },
     {
       "id": "t_0fcfd060295c411d8724a7872c071315",
@@ -481,7 +481,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0fcfd060295c411d8724a7872c071315.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0fcfd060295c411d8724a7872c071315.png"
     },
     {
       "id": "t_8c9209237ba04e67a715382c7bcbf5e0",
@@ -505,7 +505,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8c9209237ba04e67a715382c7bcbf5e0.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8c9209237ba04e67a715382c7bcbf5e0.png"
     },
     {
       "id": "t_ad4600f870c24171a0bb88f0dfb002e9",
@@ -529,7 +529,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ad4600f870c24171a0bb88f0dfb002e9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ad4600f870c24171a0bb88f0dfb002e9.png"
     },
     {
       "id": "t_f8c6fb04be6f464ebb4f12ff2bb52638",
@@ -553,7 +553,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_f8c6fb04be6f464ebb4f12ff2bb52638.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f8c6fb04be6f464ebb4f12ff2bb52638.png"
     },
     {
       "id": "t_d2a0e9e88c41406a80a266d78f6dc7a5",
@@ -577,7 +577,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_d2a0e9e88c41406a80a266d78f6dc7a5.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d2a0e9e88c41406a80a266d78f6dc7a5.png"
     },
     {
       "id": "t_95e4d99eaafc4e749ca0703ff6a8f1b1",
@@ -601,7 +601,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_95e4d99eaafc4e749ca0703ff6a8f1b1.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_95e4d99eaafc4e749ca0703ff6a8f1b1.png"
     },
     {
       "id": "t_0f59284bfc0948758389bb0f6f91b68a",
@@ -625,7 +625,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0f59284bfc0948758389bb0f6f91b68a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0f59284bfc0948758389bb0f6f91b68a.png"
     },
     {
       "id": "t_a85d65f32c5d4ae2831eeccb240071b8",
@@ -649,11 +649,11 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a85d65f32c5d4ae2831eeccb240071b8.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a85d65f32c5d4ae2831eeccb240071b8.png"
     },
     {
       "id": "t_23d33db665b843368c9272075452f04b",
-      "expr": "mod(if(30 max(|mod(y,1) - 1/2|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 1/2| - 1/4) < 1, 892, if(30 max(|mod(y,1) - 1/10|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 1/10| - 1/4) < 1, 365, if(30 max(|mod(y,1) - 9/10|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 9/10| - 1/4) < 1, 941, if(30 max(|mod(x,0.8) + 0.1 - 4/5|, |mod(y,1) - 7/10| + |mod(x,0.8) + 0.1 - 4/5| - 1/8) < 1, 927, if(30 max(|mod(x,0.8) + 0.1 - 1/5|, |mod(y,1) - 7/10| + |mod(x,0.8) + 0.1 - 1/5| - 1/8) < 1, 881, if(30 max(|mod(x,0.8) + 0.1 - 1/5|, |mod(y,1) - 3/10| + |mod(x,0.8) + 0.1 - 1/5| - 1/8) < 1, 325, if(30 max(|mod(x,0.8) + 0.1 - 4/5|, |mod(y,1) - 3/10| + |mod(x,0.8) + 0.1 - 4/5| - 1/8) < 1, 1019, sqrt(-1)))))))) 2^-⌊mod(⌊y⌋^2 / 10^-⌈1.25x⌉, 10)⌋, 2) ≥ 1 ∧ x < 0 < ⌊y⌋^2 ≥ 10^-⌈1.25x⌉",
+      "expr": "mod(if(30 max(|mod(y,1) - 1/2|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 1/2| - 1/4) < 1, 892, if(30 max(|mod(y,1) - 1/10|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 1/10| - 1/4) < 1, 365, if(30 max(|mod(y,1) - 9/10|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 9/10| - 1/4) < 1, 941, if(30 max(|mod(x,0.8) + 0.1 - 4/5|, |mod(y,1) - 7/10| + |mod(x,0.8) + 0.1 - 4/5| - 1/8) < 1, 927, if(30 max(|mod(x,0.8) + 0.1 - 1/5|, |mod(y,1) - 7/10| + |mod(x,0.8) + 0.1 - 1/5| - 1/8) < 1, 881, if(30 max(|mod(x,0.8) + 0.1 - 1/5|, |mod(y,1) - 3/10| + |mod(x,0.8) + 0.1 - 1/5| - 1/8) < 1, 325, if(30 max(|mod(x,0.8) + 0.1 - 4/5|, |mod(y,1) - 3/10| + |mod(x,0.8) + 0.1 - 4/5| - 1/8) < 1, 1019, 0/0))))))) 2^-⌊mod(⌊y⌋^2 / 10^-⌈1.25x⌉, 10)⌋, 2) ≥ 1 ∧ x < 0 < ⌊y⌋^2 ≥ 10^-⌈1.25x⌉",
       "extra_args": [],
       "bounds": [
         -7.0,
@@ -673,7 +673,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_23d33db665b843368c9272075452f04b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_23d33db665b843368c9272075452f04b.png"
     },
     {
       "id": "t_ed8070659e554cc881b864687658ee9b",
@@ -697,11 +697,11 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ed8070659e554cc881b864687658ee9b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ed8070659e554cc881b864687658ee9b.png"
     },
     {
       "id": "t_7c22e4322e2c4388adf50668b15cadb0",
-      "expr": "sin(20x) - cos(20y) + 2 > 4 if((x+1)^2 + (y-1)^2 < 25, (3/4 - 1/15 sqrt((x+4)^2 + (y-3)^2)), (0.65 + 1/π tan⁻¹(6 (sqrt((x-1)^2/30 + (y+1)^2/9) - 1))))",
+      "expr": "sin(20x) - cos(20y) + 2 > 4 if((x+1)^2 + (y-1)^2 < 25, (3/4 - 1/15 √((x+4)^2 + (y-3)^2)), (0.65 + 1/π tan⁻¹(6 (√((x-1)^2/30 + (y+1)^2/9) - 1))))",
       "extra_args": [],
       "bounds": [
         -10.0,
@@ -721,11 +721,11 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7c22e4322e2c4388adf50668b15cadb0.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7c22e4322e2c4388adf50668b15cadb0.png"
     },
     {
       "id": "t_bfd842225b5a499bba4be9a08feecd2a",
-      "expr": "cos(5x) + cos(5/2 (x - sqrt(3) y)) + cos(5/2 (x + sqrt(3) y)) > 1 + if((x^2 + 2y^2 - 1600) (x^2 + 3 (y-2)^2 - 700) ≤ 0, 3/2 sin(1/4 sqrt((x+3)^2 + 2 (y-3)^2)), 2 tan⁻¹(1/8 sqrt(4 (x-2)^2 + 10 (y+4)^2) - 9)^2)",
+      "expr": "cos(5x) + cos(5/2 (x - √(3) y)) + cos(5/2 (x + √(3) y)) > 1 + if((x^2 + 2y^2 - 1600) (x^2 + 3 (y-2)^2 - 700) ≤ 0, 3/2 sin(1/4 √((x+3)^2 + 2 (y-3)^2)), 2 tan⁻¹(1/8 √(4 (x-2)^2 + 10 (y+4)^2) - 9)^2)",
       "extra_args": [],
       "bounds": [
         -50.0,
@@ -745,7 +745,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_bfd842225b5a499bba4be9a08feecd2a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_bfd842225b5a499bba4be9a08feecd2a.png"
     },
     {
       "id": "t_70f11f255fe54073996223eec75840f4",
@@ -769,7 +769,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_70f11f255fe54073996223eec75840f4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_70f11f255fe54073996223eec75840f4.png"
     },
     {
       "id": "t_29f17030e314469e816e03979778f244",
@@ -793,7 +793,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_29f17030e314469e816e03979778f244.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_29f17030e314469e816e03979778f244.png"
     },
     {
       "id": "t_564aaa5e88a54895b1851a1f1e5ffa3c",
@@ -817,7 +817,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_564aaa5e88a54895b1851a1f1e5ffa3c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_564aaa5e88a54895b1851a1f1e5ffa3c.png"
     },
     {
       "id": "t_b0175d3b58ed46158ba72bbd85670fc9",
@@ -841,11 +841,11 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b0175d3b58ed46158ba72bbd85670fc9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b0175d3b58ed46158ba72bbd85670fc9.png"
     },
     {
       "id": "t_2bd34182bf58454bb6b7ce7d72548588",
-      "expr": "sin(sqrt((x+5)^2 + y^2)) cos(8 tan⁻¹(y / (x+5))) sin(sqrt((x-5)^2 + (y-5)^2)) cos(8 tan⁻¹((y-5) / (x-5))) sin(sqrt(x^2 + (y+5)^2)) cos(8 tan⁻¹((y+5) / x)) > 0",
+      "expr": "sin(√((x+5)^2 + y^2)) cos(8 tan⁻¹(y / (x+5))) sin(√((x-5)^2 + (y-5)^2)) cos(8 tan⁻¹((y-5) / (x-5))) sin(√(x^2 + (y+5)^2)) cos(8 tan⁻¹((y+5) / x)) > 0",
       "extra_args": [],
       "bounds": [
         -10.0,
@@ -865,7 +865,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2bd34182bf58454bb6b7ce7d72548588.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2bd34182bf58454bb6b7ce7d72548588.png"
     },
     {
       "id": "t_8b36e2e711b7491f9af53daf696053a9",
@@ -889,11 +889,11 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8b36e2e711b7491f9af53daf696053a9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8b36e2e711b7491f9af53daf696053a9.png"
     },
     {
       "id": "t_40c29ccd39684aa7847dc32caf5bcab6",
-      "expr": "0.15 > |smallest([cos(8y), cos(4(y-sqrt(3)x)), cos(4(y+sqrt(3)x))], 2) - cos(⌊3/π mod(atan2(y,x),2π) - 0.5⌋) - 0.1| ∧ smallest([|2x|, |x-sqrt(3)y|, |x+sqrt(3)y|], 2) < 10",
+      "expr": "0.15 > |smallest([cos(8y), cos(4(y-√(3)x)), cos(4(y+√(3)x))], 2) - cos(⌊3/π mod(atan2(y,x),2π) - 0.5⌋) - 0.1| ∧ smallest([|2x|, |x-√(3)y|, |x+√(3)y|], 2) < 10",
       "extra_args": [],
       "bounds": [
         -10.1,
@@ -913,7 +913,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "examples.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_40c29ccd39684aa7847dc32caf5bcab6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_40c29ccd39684aa7847dc32caf5bcab6.png"
     },
     {
       "id": "t_b0561718fd3541d2958de31f0310e101",
@@ -937,7 +937,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b0561718fd3541d2958de31f0310e101.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b0561718fd3541d2958de31f0310e101.png"
     },
     {
       "id": "t_900f23b5cd764428b608611b30859d6e",
@@ -961,7 +961,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_900f23b5cd764428b608611b30859d6e.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_900f23b5cd764428b608611b30859d6e.png"
     },
     {
       "id": "t_8f83795722ca41349fe0e31fa80447f9",
@@ -985,7 +985,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8f83795722ca41349fe0e31fa80447f9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8f83795722ca41349fe0e31fa80447f9.png"
     },
     {
       "id": "t_bc85afb687af42daaedfa0db21afb2a1",
@@ -1009,7 +1009,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_bc85afb687af42daaedfa0db21afb2a1.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_bc85afb687af42daaedfa0db21afb2a1.png"
     },
     {
       "id": "t_ddbf2d9ea2644e10a84f23c58c156870",
@@ -1033,7 +1033,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ddbf2d9ea2644e10a84f23c58c156870.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ddbf2d9ea2644e10a84f23c58c156870.png"
     },
     {
       "id": "t_da2f53e4fdc9456a907e308edfbddf4b",
@@ -1057,7 +1057,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_da2f53e4fdc9456a907e308edfbddf4b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_da2f53e4fdc9456a907e308edfbddf4b.png"
     },
     {
       "id": "t_12ec2e045b3c497bb3e16a73dd07e7d6",
@@ -1081,7 +1081,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_12ec2e045b3c497bb3e16a73dd07e7d6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_12ec2e045b3c497bb3e16a73dd07e7d6.png"
     },
     {
       "id": "t_efde3acd852446e689c48f1490506d24",
@@ -1105,7 +1105,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_efde3acd852446e689c48f1490506d24.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_efde3acd852446e689c48f1490506d24.png"
     },
     {
       "id": "t_db32206574674f008c1db254e97f2742",
@@ -1129,7 +1129,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_db32206574674f008c1db254e97f2742.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_db32206574674f008c1db254e97f2742.png"
     },
     {
       "id": "t_c8bcbe5b1ca849a9bf413518c22d4fa4",
@@ -1153,7 +1153,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c8bcbe5b1ca849a9bf413518c22d4fa4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c8bcbe5b1ca849a9bf413518c22d4fa4.png"
     },
     {
       "id": "t_531465e0b09043fd9a61a215df79afab",
@@ -1177,7 +1177,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_531465e0b09043fd9a61a215df79afab.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_531465e0b09043fd9a61a215df79afab.png"
     },
     {
       "id": "t_4a655f11265f4fe68ebab2f796dbc43f",
@@ -1201,7 +1201,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "explicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4a655f11265f4fe68ebab2f796dbc43f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4a655f11265f4fe68ebab2f796dbc43f.png"
     },
     {
       "id": "t_9141185741e3473bafdd4fbd69daacb0",
@@ -1225,7 +1225,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9141185741e3473bafdd4fbd69daacb0.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9141185741e3473bafdd4fbd69daacb0.png"
     },
     {
       "id": "t_3424e84276854880bfbaf722a55f4083",
@@ -1249,7 +1249,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_3424e84276854880bfbaf722a55f4083.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_3424e84276854880bfbaf722a55f4083.png"
     },
     {
       "id": "t_37f5ce66894a4b94a578df440066cf19",
@@ -1273,7 +1273,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_37f5ce66894a4b94a578df440066cf19.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_37f5ce66894a4b94a578df440066cf19.png"
     },
     {
       "id": "t_38eec1c4b37442ce82c57cca99f36e81",
@@ -1297,7 +1297,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_38eec1c4b37442ce82c57cca99f36e81.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_38eec1c4b37442ce82c57cca99f36e81.png"
     },
     {
       "id": "t_df6c0b5de0cb45beb1dfe37e25b5c3ba",
@@ -1321,7 +1321,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_df6c0b5de0cb45beb1dfe37e25b5c3ba.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_df6c0b5de0cb45beb1dfe37e25b5c3ba.png"
     },
     {
       "id": "t_e46074d3fb3d4876aa7cde273ded0a34",
@@ -1345,7 +1345,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_e46074d3fb3d4876aa7cde273ded0a34.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e46074d3fb3d4876aa7cde273ded0a34.png"
     },
     {
       "id": "t_9301c82b5f894f16b9b5122c09221aee",
@@ -1369,7 +1369,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9301c82b5f894f16b9b5122c09221aee.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9301c82b5f894f16b9b5122c09221aee.png"
     },
     {
       "id": "t_0444c061f4974171a76c9726967ecdd4",
@@ -1393,7 +1393,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0444c061f4974171a76c9726967ecdd4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0444c061f4974171a76c9726967ecdd4.png"
     },
     {
       "id": "t_d0cb560e76f64a2c96b51cc659192105",
@@ -1417,7 +1417,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_d0cb560e76f64a2c96b51cc659192105.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d0cb560e76f64a2c96b51cc659192105.png"
     },
     {
       "id": "t_0d53cc86a4df40bf9561b9d19fcc844c",
@@ -1441,7 +1441,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0d53cc86a4df40bf9561b9d19fcc844c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0d53cc86a4df40bf9561b9d19fcc844c.png"
     },
     {
       "id": "t_f1938e72e8cd460fa870ae51e9c80b5d",
@@ -1465,7 +1465,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_f1938e72e8cd460fa870ae51e9c80b5d.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f1938e72e8cd460fa870ae51e9c80b5d.png"
     },
     {
       "id": "t_aee433953f304e7c9a0c86981dcb96a3",
@@ -1489,7 +1489,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_aee433953f304e7c9a0c86981dcb96a3.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_aee433953f304e7c9a0c86981dcb96a3.png"
     },
     {
       "id": "t_753bd5341efe4961a8100b996391df03",
@@ -1513,7 +1513,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_753bd5341efe4961a8100b996391df03.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_753bd5341efe4961a8100b996391df03.png"
     },
     {
       "id": "t_c7d2be78621641c39eed65aa2e1d76a9",
@@ -1537,7 +1537,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c7d2be78621641c39eed65aa2e1d76a9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c7d2be78621641c39eed65aa2e1d76a9.png"
+    },
+    {
+      "id": "t_d6691e8925d34bcab09c20a0c64a8584",
+      "expr": "x + i y = Β(t + i n, 1 + i) ∧ 1 ≤ |n| ≤ 4",
+      "extra_args": [],
+      "bounds": [
+        -1.013,
+        0.987,
+        -1.021,
+        0.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d6691e8925d34bcab09c20a0c64a8584.png"
     },
     {
       "id": "t_0dd58ad0988349c3bf70719d5db1b195",
@@ -1561,7 +1585,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0dd58ad0988349c3bf70719d5db1b195.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0dd58ad0988349c3bf70719d5db1b195.png"
     },
     {
       "id": "t_99d818f7f192402a9c7579b1e3bda62b",
@@ -1585,7 +1609,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_99d818f7f192402a9c7579b1e3bda62b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_99d818f7f192402a9c7579b1e3bda62b.png"
     },
     {
       "id": "t_a5daa83f3ba6452694b8dc31989e49a5",
@@ -1609,7 +1633,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a5daa83f3ba6452694b8dc31989e49a5.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a5daa83f3ba6452694b8dc31989e49a5.png"
+    },
+    {
+      "id": "t_e7e7a216e5994bc49ee3baa807596fb8",
+      "expr": "x + i y = C(t + i n/4) ∧ |t| ≤ 3/2 ∧ |n| ≤ 4",
+      "extra_args": [],
+      "bounds": [
+        -2.013,
+        1.987,
+        -2.021,
+        1.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e7e7a216e5994bc49ee3baa807596fb8.png"
     },
     {
       "id": "t_8601af661d7b48d5941f662bf5b757d9",
@@ -1633,7 +1681,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8601af661d7b48d5941f662bf5b757d9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8601af661d7b48d5941f662bf5b757d9.png"
     },
     {
       "id": "t_e2432ca1dca74defb99c089a7d232eeb",
@@ -1657,7 +1705,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_e2432ca1dca74defb99c089a7d232eeb.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e2432ca1dca74defb99c089a7d232eeb.png"
     },
     {
       "id": "t_3c8809b76d304630b6bb047ed44c3c84",
@@ -1681,7 +1729,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_3c8809b76d304630b6bb047ed44c3c84.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_3c8809b76d304630b6bb047ed44c3c84.png"
     },
     {
       "id": "t_2f00a24bfa8c4d4ab2f74382299d1029",
@@ -1705,7 +1753,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2f00a24bfa8c4d4ab2f74382299d1029.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2f00a24bfa8c4d4ab2f74382299d1029.png"
+    },
+    {
+      "id": "t_d84e7661be694c76a35307248b2e6140",
+      "expr": "x + i y = Ci(m/4 + i t) ∧ |m| ≤ 16",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d84e7661be694c76a35307248b2e6140.png"
     },
     {
       "id": "t_67059959dbb94e4db6d7d57d99c843e4",
@@ -1729,7 +1801,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_67059959dbb94e4db6d7d57d99c843e4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_67059959dbb94e4db6d7d57d99c843e4.png"
     },
     {
       "id": "t_4e6cef6277de458aa116679f52721b31",
@@ -1753,7 +1825,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4e6cef6277de458aa116679f52721b31.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4e6cef6277de458aa116679f52721b31.png"
     },
     {
       "id": "t_ed14cf332fd64c8398d072b14dd93d54",
@@ -1777,7 +1849,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ed14cf332fd64c8398d072b14dd93d54.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ed14cf332fd64c8398d072b14dd93d54.png"
     },
     {
       "id": "t_7668bb86efc0485682512ba03201a81b",
@@ -1801,7 +1873,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7668bb86efc0485682512ba03201a81b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7668bb86efc0485682512ba03201a81b.png"
     },
     {
       "id": "t_87374034bfb340f9a39ef8c270f652e2",
@@ -1825,7 +1897,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_87374034bfb340f9a39ef8c270f652e2.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_87374034bfb340f9a39ef8c270f652e2.png"
     },
     {
       "id": "t_b01c59324d564e17a4bf0c674264ef94",
@@ -1849,7 +1921,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b01c59324d564e17a4bf0c674264ef94.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b01c59324d564e17a4bf0c674264ef94.png"
     },
     {
       "id": "t_975dc4c793f844abaa428cfb9cefe43f",
@@ -1873,7 +1945,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_975dc4c793f844abaa428cfb9cefe43f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_975dc4c793f844abaa428cfb9cefe43f.png"
     },
     {
       "id": "t_4fed9a7b92894bdd97447e5686cab5fe",
@@ -1897,7 +1969,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4fed9a7b92894bdd97447e5686cab5fe.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4fed9a7b92894bdd97447e5686cab5fe.png"
     },
     {
       "id": "t_627f51aa56d14309b527f2a37b6368e5",
@@ -1921,7 +1993,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_627f51aa56d14309b527f2a37b6368e5.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_627f51aa56d14309b527f2a37b6368e5.png"
     },
     {
       "id": "t_2b942e80222e4aaca1939e5cbdeeb249",
@@ -1945,7 +2017,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2b942e80222e4aaca1939e5cbdeeb249.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2b942e80222e4aaca1939e5cbdeeb249.png"
     },
     {
       "id": "t_2d9056d6e315417f8ca8c7933b60398b",
@@ -1969,7 +2041,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2d9056d6e315417f8ca8c7933b60398b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2d9056d6e315417f8ca8c7933b60398b.png"
     },
     {
       "id": "t_91add2f08bfd413ebb19b66ef6fecd36",
@@ -1993,7 +2065,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_91add2f08bfd413ebb19b66ef6fecd36.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_91add2f08bfd413ebb19b66ef6fecd36.png"
     },
     {
       "id": "t_112860d06058472a874953bb188d5cc2",
@@ -2017,7 +2089,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_112860d06058472a874953bb188d5cc2.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_112860d06058472a874953bb188d5cc2.png"
     },
     {
       "id": "t_db337020ebbb4d4f82d930d38c09ee7c",
@@ -2041,7 +2113,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_db337020ebbb4d4f82d930d38c09ee7c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_db337020ebbb4d4f82d930d38c09ee7c.png"
+    },
+    {
+      "id": "t_5379fc92e17b422daf2c5386400f9179",
+      "expr": "x + i y = Ei(t + i n π/8) ∧ |n| ≤ 8",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_5379fc92e17b422daf2c5386400f9179.png"
     },
     {
       "id": "t_5dcc09e13c7f4c2fb51d8b8c77d816d2",
@@ -2065,7 +2161,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_5dcc09e13c7f4c2fb51d8b8c77d816d2.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_5dcc09e13c7f4c2fb51d8b8c77d816d2.png"
     },
     {
       "id": "t_e9ffca0c24054ec49b3eda439b0352f7",
@@ -2089,7 +2185,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_e9ffca0c24054ec49b3eda439b0352f7.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e9ffca0c24054ec49b3eda439b0352f7.png"
     },
     {
       "id": "t_8498a48a2d9844ecb4262a9c41fc8b97",
@@ -2113,7 +2209,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8498a48a2d9844ecb4262a9c41fc8b97.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8498a48a2d9844ecb4262a9c41fc8b97.png"
     },
     {
       "id": "t_cc5f0a9a4fa845c08b8501f3602e8b30",
@@ -2137,7 +2233,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_cc5f0a9a4fa845c08b8501f3602e8b30.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_cc5f0a9a4fa845c08b8501f3602e8b30.png"
     },
     {
       "id": "t_ae7ed0eb236e4e579b04aadf26a2d767",
@@ -2161,7 +2257,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ae7ed0eb236e4e579b04aadf26a2d767.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ae7ed0eb236e4e579b04aadf26a2d767.png"
+    },
+    {
+      "id": "t_f6fc94690625429e93f941473a460ba8",
+      "expr": "x + i y = erf(t + i n/8) ∧ |n| ≤ 12",
+      "extra_args": [],
+      "bounds": [
+        -2.013,
+        1.987,
+        -2.021,
+        1.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f6fc94690625429e93f941473a460ba8.png"
     },
     {
       "id": "t_93156a90660c43ce987d0cab7316cba3",
@@ -2185,7 +2305,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_93156a90660c43ce987d0cab7316cba3.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_93156a90660c43ce987d0cab7316cba3.png"
+    },
+    {
+      "id": "t_8f6289fcfa9d4de3925d01b00fb75075",
+      "expr": "|erfc(x + i y)| = 1",
+      "extra_args": [],
+      "bounds": [
+        -4.013,
+        3.987,
+        -4.021,
+        3.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8f6289fcfa9d4de3925d01b00fb75075.png"
     },
     {
       "id": "t_1cc0b236a5c34d2a81bc5dc6f3152fcf",
@@ -2209,7 +2353,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1cc0b236a5c34d2a81bc5dc6f3152fcf.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1cc0b236a5c34d2a81bc5dc6f3152fcf.png"
     },
     {
       "id": "t_99de97a06c824edfbccd3e425633a290",
@@ -2233,7 +2377,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_99de97a06c824edfbccd3e425633a290.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_99de97a06c824edfbccd3e425633a290.png"
     },
     {
       "id": "t_41c51c4052894908ad252aa1f45f30ac",
@@ -2257,7 +2401,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_41c51c4052894908ad252aa1f45f30ac.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_41c51c4052894908ad252aa1f45f30ac.png"
     },
     {
       "id": "t_944c89064a004af9bcda883f98785d4c",
@@ -2281,7 +2425,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_944c89064a004af9bcda883f98785d4c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_944c89064a004af9bcda883f98785d4c.png"
     },
     {
       "id": "t_0dbe026f9d984fbb88b9a8bb379e426c",
@@ -2305,7 +2449,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0dbe026f9d984fbb88b9a8bb379e426c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0dbe026f9d984fbb88b9a8bb379e426c.png"
     },
     {
       "id": "t_8c2db2d8fd214d8fa5e937a513581060",
@@ -2329,7 +2473,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8c2db2d8fd214d8fa5e937a513581060.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8c2db2d8fd214d8fa5e937a513581060.png"
     },
     {
       "id": "t_900a246cacf64e4eb36977d84598f1e4",
@@ -2353,7 +2497,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_900a246cacf64e4eb36977d84598f1e4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_900a246cacf64e4eb36977d84598f1e4.png"
     },
     {
       "id": "t_ad480329e44e4b139377d7a8f4be8aef",
@@ -2377,7 +2521,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ad480329e44e4b139377d7a8f4be8aef.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ad480329e44e4b139377d7a8f4be8aef.png"
     },
     {
       "id": "t_ad654707c95042cdb7aba7df243c46c9",
@@ -2401,7 +2545,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ad654707c95042cdb7aba7df243c46c9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ad654707c95042cdb7aba7df243c46c9.png"
+    },
+    {
+      "id": "t_322e93b8f67e45ee811652a4815c519f",
+      "expr": "x + i y = F(t + i n/4, 4/5)",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_322e93b8f67e45ee811652a4815c519f.png"
     },
     {
       "id": "t_6ac648fa37a14f1da314dc785b6b5858",
@@ -2425,7 +2593,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6ac648fa37a14f1da314dc785b6b5858.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6ac648fa37a14f1da314dc785b6b5858.png"
     },
     {
       "id": "t_224a20d46a4642eaafeb19859491e8d7",
@@ -2449,7 +2617,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_224a20d46a4642eaafeb19859491e8d7.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_224a20d46a4642eaafeb19859491e8d7.png"
     },
     {
       "id": "t_cf75757d4d4a416f9e9e254531e874fd",
@@ -2473,7 +2641,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_cf75757d4d4a416f9e9e254531e874fd.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_cf75757d4d4a416f9e9e254531e874fd.png"
     },
     {
       "id": "t_c68164e8e3c04e9996c2f66364c0f378",
@@ -2497,7 +2665,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c68164e8e3c04e9996c2f66364c0f378.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c68164e8e3c04e9996c2f66364c0f378.png"
     },
     {
       "id": "t_95fab6b0037c42dfa707d8dc9f4372f4",
@@ -2521,7 +2689,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_95fab6b0037c42dfa707d8dc9f4372f4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_95fab6b0037c42dfa707d8dc9f4372f4.png"
     },
     {
       "id": "t_2a322c0d25a14ff4ae01e021dafa99d5",
@@ -2545,7 +2713,55 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2a322c0d25a14ff4ae01e021dafa99d5.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2a322c0d25a14ff4ae01e021dafa99d5.png"
+    },
+    {
+      "id": "t_0f5f5dbcb72f4e658f833cb20294bc7c",
+      "expr": "y = Π(x, 4, 3/10)",
+      "extra_args": [],
+      "bounds": [
+        -10.0,
+        10.0,
+        -10.0,
+        10.0
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0f5f5dbcb72f4e658f833cb20294bc7c.png"
+    },
+    {
+      "id": "t_ebba9ec05d6c450cb8389aa518e164ad",
+      "expr": "x + i y = Π(1/2, t + i n/4, 4/5)",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ebba9ec05d6c450cb8389aa518e164ad.png"
     },
     {
       "id": "t_0d3db3fb75604b85893ef6935b6f6ce8",
@@ -2569,7 +2785,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0d3db3fb75604b85893ef6935b6f6ce8.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0d3db3fb75604b85893ef6935b6f6ce8.png"
     },
     {
       "id": "t_4e62c6b2dc704f47a8275b5f412b6f6c",
@@ -2593,7 +2809,55 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4e62c6b2dc704f47a8275b5f412b6f6c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4e62c6b2dc704f47a8275b5f412b6f6c.png"
+    },
+    {
+      "id": "t_05325b0e0bc24a77a415202fa0a3ed74",
+      "expr": "x + i y = Γ(t + i n/4) ∧ |n| ≤ 8",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_05325b0e0bc24a77a415202fa0a3ed74.png"
+    },
+    {
+      "id": "t_ca63e0a8edcc473aaccd6219d25833b9",
+      "expr": "y = Im(1/Γ(x + i x))",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ca63e0a8edcc473aaccd6219d25833b9.png"
     },
     {
       "id": "t_50f32698582b4c4da21202d71998a54b",
@@ -2617,7 +2881,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_50f32698582b4c4da21202d71998a54b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_50f32698582b4c4da21202d71998a54b.png"
+    },
+    {
+      "id": "t_81e1e0d49fa84de6bfc2cc302788dbbd",
+      "expr": "x + i y = logΓ(n/2 + i t)",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_81e1e0d49fa84de6bfc2cc302788dbbd.png"
     },
     {
       "id": "t_9903294009524c4aa671b035804cd213",
@@ -2641,7 +2929,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9903294009524c4aa671b035804cd213.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9903294009524c4aa671b035804cd213.png"
     },
     {
       "id": "t_7ba9b50587f64182a5fb7130232843f6",
@@ -2665,7 +2953,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7ba9b50587f64182a5fb7130232843f6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7ba9b50587f64182a5fb7130232843f6.png"
     },
     {
       "id": "t_3d165e6f280540cf88da4b1ececeb299",
@@ -2689,7 +2977,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_3d165e6f280540cf88da4b1ececeb299.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_3d165e6f280540cf88da4b1ececeb299.png"
     },
     {
       "id": "t_eafdf80bfc1d45f6a244dfa827b389f9",
@@ -2713,7 +3001,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_eafdf80bfc1d45f6a244dfa827b389f9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_eafdf80bfc1d45f6a244dfa827b389f9.png"
     },
     {
       "id": "t_a089245548a24aadb547e03a84539795",
@@ -2737,7 +3025,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a089245548a24aadb547e03a84539795.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a089245548a24aadb547e03a84539795.png"
     },
     {
       "id": "t_b16b269937424aca8986591e0c886ce2",
@@ -2761,7 +3049,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b16b269937424aca8986591e0c886ce2.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b16b269937424aca8986591e0c886ce2.png"
     },
     {
       "id": "t_225764a0232240f3a1c79fa849cad560",
@@ -2785,7 +3073,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_225764a0232240f3a1c79fa849cad560.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_225764a0232240f3a1c79fa849cad560.png"
     },
     {
       "id": "t_c04f2a14e92840b3abfed6807c2cef65",
@@ -2809,7 +3097,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c04f2a14e92840b3abfed6807c2cef65.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c04f2a14e92840b3abfed6807c2cef65.png"
     },
     {
       "id": "t_7077f3a5058d4f95a0b4ea0aaa2f6f42",
@@ -2833,7 +3121,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7077f3a5058d4f95a0b4ea0aaa2f6f42.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7077f3a5058d4f95a0b4ea0aaa2f6f42.png"
     },
     {
       "id": "t_f5d1774cc3f74797a84de3f5e1129006",
@@ -2857,7 +3145,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_f5d1774cc3f74797a84de3f5e1129006.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f5d1774cc3f74797a84de3f5e1129006.png"
     },
     {
       "id": "t_618da278466b4533973f44bdf3ff6d81",
@@ -2881,7 +3169,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_618da278466b4533973f44bdf3ff6d81.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_618da278466b4533973f44bdf3ff6d81.png"
     },
     {
       "id": "t_cb3de8842ed54bb8a902f87a828ecbba",
@@ -2905,7 +3193,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_cb3de8842ed54bb8a902f87a828ecbba.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_cb3de8842ed54bb8a902f87a828ecbba.png"
     },
     {
       "id": "t_6b9796421c084547b737b0b844976a86",
@@ -2929,7 +3217,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6b9796421c084547b737b0b844976a86.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6b9796421c084547b737b0b844976a86.png"
     },
     {
       "id": "t_8361e21a861f42a5a33feaa02ff00917",
@@ -2953,7 +3241,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8361e21a861f42a5a33feaa02ff00917.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8361e21a861f42a5a33feaa02ff00917.png"
     },
     {
       "id": "t_65adba7ff731477f8bb63a35ab340bb7",
@@ -2977,7 +3265,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_65adba7ff731477f8bb63a35ab340bb7.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_65adba7ff731477f8bb63a35ab340bb7.png"
     },
     {
       "id": "t_0c69e53d96de4143a94180d3a014b480",
@@ -3001,7 +3289,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0c69e53d96de4143a94180d3a014b480.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0c69e53d96de4143a94180d3a014b480.png"
     },
     {
       "id": "t_ba19706322494f4193df1124ae499c16",
@@ -3025,7 +3313,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ba19706322494f4193df1124ae499c16.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ba19706322494f4193df1124ae499c16.png"
     },
     {
       "id": "t_d53bfe2825e74b8fb2e752639e23279f",
@@ -3049,7 +3337,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_d53bfe2825e74b8fb2e752639e23279f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d53bfe2825e74b8fb2e752639e23279f.png"
     },
     {
       "id": "t_aeae3927ed8243ff97b0b4dfb91eb703",
@@ -3073,7 +3361,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_aeae3927ed8243ff97b0b4dfb91eb703.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_aeae3927ed8243ff97b0b4dfb91eb703.png"
     },
     {
       "id": "t_4f6d9c9c7b8d484993cb265a88322897",
@@ -3097,7 +3385,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4f6d9c9c7b8d484993cb265a88322897.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4f6d9c9c7b8d484993cb265a88322897.png"
     },
     {
       "id": "t_a1781b46eb8c45f58d656f455677c84c",
@@ -3121,7 +3409,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a1781b46eb8c45f58d656f455677c84c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a1781b46eb8c45f58d656f455677c84c.png"
+    },
+    {
+      "id": "t_116de024b4ed468f82abc0d65f916a05",
+      "expr": "x + i y = li(t + i n/4)",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_116de024b4ed468f82abc0d65f916a05.png"
     },
     {
       "id": "t_084fa3d6b68a49ef9c8e5180c6470242",
@@ -3145,7 +3457,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_084fa3d6b68a49ef9c8e5180c6470242.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_084fa3d6b68a49ef9c8e5180c6470242.png"
     },
     {
       "id": "t_142e2c12e2c6430c870c7fb8e91ae805",
@@ -3169,7 +3481,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_142e2c12e2c6430c870c7fb8e91ae805.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_142e2c12e2c6430c870c7fb8e91ae805.png"
     },
     {
       "id": "t_257da47601a140f6818f2d9514330694",
@@ -3193,7 +3505,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_257da47601a140f6818f2d9514330694.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_257da47601a140f6818f2d9514330694.png"
     },
     {
       "id": "t_3b86f5b8a6a84190b98336f2325d54e2",
@@ -3217,7 +3529,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_3b86f5b8a6a84190b98336f2325d54e2.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_3b86f5b8a6a84190b98336f2325d54e2.png"
     },
     {
       "id": "t_8fddbbc316b64928a76a1f8532bceb9a",
@@ -3241,7 +3553,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8fddbbc316b64928a76a1f8532bceb9a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8fddbbc316b64928a76a1f8532bceb9a.png"
     },
     {
       "id": "t_1e8ca87a255f46319b7d61e466c3971e",
@@ -3265,7 +3577,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1e8ca87a255f46319b7d61e466c3971e.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1e8ca87a255f46319b7d61e466c3971e.png"
     },
     {
       "id": "t_648d1929c53a4699a14a6f6f4a9fb967",
@@ -3289,7 +3601,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_648d1929c53a4699a14a6f6f4a9fb967.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_648d1929c53a4699a14a6f6f4a9fb967.png"
     },
     {
       "id": "t_3b5604b212254c55bcf3750b8e699839",
@@ -3313,7 +3625,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_3b5604b212254c55bcf3750b8e699839.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_3b5604b212254c55bcf3750b8e699839.png"
     },
     {
       "id": "t_9d4f48252d744ed3944bda0fc12ced2b",
@@ -3337,7 +3649,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9d4f48252d744ed3944bda0fc12ced2b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9d4f48252d744ed3944bda0fc12ced2b.png"
     },
     {
       "id": "t_31e64fb446bb4ffeb7f4d1ba73749ae6",
@@ -3361,7 +3673,79 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_31e64fb446bb4ffeb7f4d1ba73749ae6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_31e64fb446bb4ffeb7f4d1ba73749ae6.png"
+    },
+    {
+      "id": "t_faa33b13121d42d495f84c8b9e1b6353",
+      "expr": "Li(x, y) = 1",
+      "extra_args": [],
+      "bounds": [
+        -10.013,
+        9.987,
+        -10.021,
+        9.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_faa33b13121d42d495f84c8b9e1b6353.png"
+    },
+    {
+      "id": "t_a0494187ec994d869a756870d1649bec",
+      "expr": "Re(Li(x + i y, 1/2)) = 0",
+      "extra_args": [],
+      "bounds": [
+        -10.013,
+        9.987,
+        -10.021,
+        9.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a0494187ec994d869a756870d1649bec.png"
+    },
+    {
+      "id": "t_607b5fadf449407d9178ae541ab2a131",
+      "expr": "Re(Li(1/2 + 3 i, x + i y)) = 0",
+      "extra_args": [],
+      "bounds": [
+        -10.013,
+        9.987,
+        -10.021,
+        9.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_607b5fadf449407d9178ae541ab2a131.png"
     },
     {
       "id": "t_6c486f3c2aef49dead6acd55f3848433",
@@ -3385,7 +3769,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6c486f3c2aef49dead6acd55f3848433.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6c486f3c2aef49dead6acd55f3848433.png"
     },
     {
       "id": "t_09177d1cf2fb44af91b5e47a7213019d",
@@ -3409,7 +3793,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_09177d1cf2fb44af91b5e47a7213019d.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_09177d1cf2fb44af91b5e47a7213019d.png"
     },
     {
       "id": "t_0e998089005f4afda4752098d63cd55a",
@@ -3433,7 +3817,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0e998089005f4afda4752098d63cd55a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0e998089005f4afda4752098d63cd55a.png"
+    },
+    {
+      "id": "t_6cf0679960ca4635b5908e063113338a",
+      "expr": "Re(ψ(x + i y)) = 0",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6cf0679960ca4635b5908e063113338a.png"
     },
     {
       "id": "t_cb7125604dd44fe2a6b619d66246d0f6",
@@ -3457,7 +3865,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_cb7125604dd44fe2a6b619d66246d0f6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_cb7125604dd44fe2a6b619d66246d0f6.png"
     },
     {
       "id": "t_478d67a97c6c464495fac97e1500ff65",
@@ -3481,7 +3889,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_478d67a97c6c464495fac97e1500ff65.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_478d67a97c6c464495fac97e1500ff65.png"
+    },
+    {
+      "id": "t_f937d831d3174c4b8ec48ad7502d0143",
+      "expr": "|ψ(1, x + i y)| = 1",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f937d831d3174c4b8ec48ad7502d0143.png"
     },
     {
       "id": "t_1eb02c731fa6446185c5944bd87d5097",
@@ -3505,7 +3937,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1eb02c731fa6446185c5944bd87d5097.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1eb02c731fa6446185c5944bd87d5097.png"
+    },
+    {
+      "id": "t_a0626cc369de40858cb20b2d447d4ddc",
+      "expr": "Im(ψ(2, x + i y)) = 0",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a0626cc369de40858cb20b2d447d4ddc.png"
     },
     {
       "id": "t_5b78dde18b11449eac37877f7a3583b2",
@@ -3529,7 +3985,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_5b78dde18b11449eac37877f7a3583b2.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_5b78dde18b11449eac37877f7a3583b2.png"
     },
     {
       "id": "t_6bbf9c592bf54d4ea289cf88ce66c775",
@@ -3553,7 +4009,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6bbf9c592bf54d4ea289cf88ce66c775.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6bbf9c592bf54d4ea289cf88ce66c775.png"
     },
     {
       "id": "t_7ab3566794ee4608b067ff7018f46bc1",
@@ -3577,7 +4033,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7ab3566794ee4608b067ff7018f46bc1.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7ab3566794ee4608b067ff7018f46bc1.png"
     },
     {
       "id": "t_a99a60361a8d4b69a1461484c0622e10",
@@ -3601,7 +4057,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a99a60361a8d4b69a1461484c0622e10.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a99a60361a8d4b69a1461484c0622e10.png"
+    },
+    {
+      "id": "t_58ef3b5c2add4a8c8b3297ac676eda86",
+      "expr": "x + i y = S(n/4 + i t) ∧ |n| ≤ 4 ∧ |t| ≤ 3/2",
+      "extra_args": [],
+      "bounds": [
+        -2.013,
+        1.987,
+        -2.021,
+        1.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_58ef3b5c2add4a8c8b3297ac676eda86.png"
     },
     {
       "id": "t_91bd332625a14e40870a7e08981812ef",
@@ -3625,7 +4105,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_91bd332625a14e40870a7e08981812ef.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_91bd332625a14e40870a7e08981812ef.png"
     },
     {
       "id": "t_15e48b4aa9864b56bc295596008ced2f",
@@ -3649,7 +4129,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_15e48b4aa9864b56bc295596008ced2f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_15e48b4aa9864b56bc295596008ced2f.png"
     },
     {
       "id": "t_c6e28ae9902e4517885c39c5c776e26a",
@@ -3673,7 +4153,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c6e28ae9902e4517885c39c5c776e26a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c6e28ae9902e4517885c39c5c776e26a.png"
     },
     {
       "id": "t_1a93bd43905e4d7eb041e4fe75175534",
@@ -3697,7 +4177,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1a93bd43905e4d7eb041e4fe75175534.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1a93bd43905e4d7eb041e4fe75175534.png"
+    },
+    {
+      "id": "t_034e6e8470e5429a926c55ca507a7f21",
+      "expr": "x + i y = Si(m/4 + i t) ∧ |m| ≤ 16",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_034e6e8470e5429a926c55ca507a7f21.png"
     },
     {
       "id": "t_b9fb18d5692e4ae6ab6e011ee31e32e6",
@@ -3721,7 +4225,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b9fb18d5692e4ae6ab6e011ee31e32e6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b9fb18d5692e4ae6ab6e011ee31e32e6.png"
     },
     {
       "id": "t_2167a4da30594e209d49215d180c6edb",
@@ -3745,7 +4249,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2167a4da30594e209d49215d180c6edb.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2167a4da30594e209d49215d180c6edb.png"
     },
     {
       "id": "t_9e4c167f00254e9396f3f0e04b32096b",
@@ -3769,7 +4273,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9e4c167f00254e9396f3f0e04b32096b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9e4c167f00254e9396f3f0e04b32096b.png"
     },
     {
       "id": "t_95ef9e9c37574dc4aed55472669b695c",
@@ -3793,7 +4297,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_95ef9e9c37574dc4aed55472669b695c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_95ef9e9c37574dc4aed55472669b695c.png"
     },
     {
       "id": "t_5ac006668e084891a8394362499446ea",
@@ -3817,7 +4321,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_5ac006668e084891a8394362499446ea.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_5ac006668e084891a8394362499446ea.png"
     },
     {
       "id": "t_b3e68e7b1e114515bbc50f8688f21987",
@@ -3841,7 +4345,55 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b3e68e7b1e114515bbc50f8688f21987.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b3e68e7b1e114515bbc50f8688f21987.png"
+    },
+    {
+      "id": "t_daec67078a9743cebe308f7a62880873",
+      "expr": "x + i y = sn(t + i (n + 1/2) K(1/2)/5, 1/2)",
+      "extra_args": [],
+      "bounds": [
+        -2.513,
+        2.487,
+        -2.521,
+        2.479
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_daec67078a9743cebe308f7a62880873.png"
+    },
+    {
+      "id": "t_e435775a32eb4cd9906feceb5acb950a",
+      "expr": "|sn(x + i y, 1/2 + i sqrt(3)/2)| = 1",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e435775a32eb4cd9906feceb5acb950a.png"
     },
     {
       "id": "t_58ee894ce5fb4164ac0e3c422ac7948f",
@@ -3865,7 +4417,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_58ee894ce5fb4164ac0e3c422ac7948f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_58ee894ce5fb4164ac0e3c422ac7948f.png"
     },
     {
       "id": "t_44f175c1c0de490c84c1185e3599f631",
@@ -3889,7 +4441,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_44f175c1c0de490c84c1185e3599f631.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_44f175c1c0de490c84c1185e3599f631.png"
     },
     {
       "id": "t_b60533adf3894e8189f521eb4e493d62",
@@ -3913,7 +4465,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b60533adf3894e8189f521eb4e493d62.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b60533adf3894e8189f521eb4e493d62.png"
     },
     {
       "id": "t_51f6423ada6a45eba368eb03b57e10ee",
@@ -3937,7 +4489,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_51f6423ada6a45eba368eb03b57e10ee.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_51f6423ada6a45eba368eb03b57e10ee.png"
     },
     {
       "id": "t_fd1ccfaf37144980abe951baf6427bad",
@@ -3961,7 +4513,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_fd1ccfaf37144980abe951baf6427bad.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_fd1ccfaf37144980abe951baf6427bad.png"
     },
     {
       "id": "t_c88349f5b4a74502b82b56c56ffd9ea7",
@@ -3985,7 +4537,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c88349f5b4a74502b82b56c56ffd9ea7.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c88349f5b4a74502b82b56c56ffd9ea7.png"
     },
     {
       "id": "t_0a655aecc017422a8a829bb33f8ff280",
@@ -4009,7 +4561,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0a655aecc017422a8a829bb33f8ff280.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0a655aecc017422a8a829bb33f8ff280.png"
     },
     {
       "id": "t_91b4b44592264430835999d3ec1b0363",
@@ -4033,7 +4585,55 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_91b4b44592264430835999d3ec1b0363.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_91b4b44592264430835999d3ec1b0363.png"
+    },
+    {
+      "id": "t_28b4bab7a6fa4f1d86af8563adf0e391",
+      "expr": "|W(-log(x + i y))| = 1",
+      "extra_args": [],
+      "bounds": [
+        -1.6,
+        3.4,
+        -2.6,
+        2.4
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_28b4bab7a6fa4f1d86af8563adf0e391.png"
+    },
+    {
+      "id": "t_7864d76180e44e71ab13e23cdbcabb56",
+      "expr": "x + i y = W(m, t + i n)",
+      "extra_args": [],
+      "bounds": [
+        -6.0,
+        1.5,
+        -3.0,
+        4.5
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7864d76180e44e71ab13e23cdbcabb56.png"
     },
     {
       "id": "t_e2a2a39070e6465fb4ce10c6b6ab3588",
@@ -4057,7 +4657,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_e2a2a39070e6465fb4ce10c6b6ab3588.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e2a2a39070e6465fb4ce10c6b6ab3588.png"
+    },
+    {
+      "id": "t_e43692c45c4149709b11de211e9ad9e8",
+      "expr": "|ζ(x + i y)| = 2",
+      "extra_args": [],
+      "bounds": [
+        -5.013,
+        4.987,
+        -5.021,
+        4.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e43692c45c4149709b11de211e9ad9e8.png"
     },
     {
       "id": "t_1392e1a417054cf58a7ed92b03f4b4bb",
@@ -4081,7 +4705,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1392e1a417054cf58a7ed92b03f4b4bb.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1392e1a417054cf58a7ed92b03f4b4bb.png"
     },
     {
       "id": "t_fbb47367871f41049e9fb664de44cbde",
@@ -4105,7 +4729,79 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_fbb47367871f41049e9fb664de44cbde.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_fbb47367871f41049e9fb664de44cbde.png"
+    },
+    {
+      "id": "t_1f5b5878288b4ef1a0e94929ca289223",
+      "expr": "y = ζ(x, 1/2)",
+      "extra_args": [],
+      "bounds": [
+        -10.013,
+        9.987,
+        -10.021,
+        9.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1f5b5878288b4ef1a0e94929ca289223.png"
+    },
+    {
+      "id": "t_d586cfc1f68f4b03b150f650e00b51e5",
+      "expr": "Re(ζ(x + i y, 1/2 + i/2)) = 0",
+      "extra_args": [],
+      "bounds": [
+        -10.013,
+        9.987,
+        -10.021,
+        9.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d586cfc1f68f4b03b150f650e00b51e5.png"
+    },
+    {
+      "id": "t_c49529c76aa1464da5a52e6f80e5d593",
+      "expr": "Re(ζ(1/2 + 3 i, x + i y)) = 0",
+      "extra_args": [],
+      "bounds": [
+        -12.013,
+        7.987,
+        -10.021,
+        9.979
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "functions.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c49529c76aa1464da5a52e6f80e5d593.png"
     },
     {
       "id": "t_1766086ff8d848829170cead2dc18e7b",
@@ -4129,7 +4825,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1766086ff8d848829170cead2dc18e7b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1766086ff8d848829170cead2dc18e7b.png"
     },
     {
       "id": "t_4f55a2d3f14b4539b5a1c38277a1aaf1",
@@ -4153,7 +4849,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4f55a2d3f14b4539b5a1c38277a1aaf1.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4f55a2d3f14b4539b5a1c38277a1aaf1.png"
     },
     {
       "id": "t_e657f897db644391905f6245dfd67df1",
@@ -4177,7 +4873,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_e657f897db644391905f6245dfd67df1.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e657f897db644391905f6245dfd67df1.png"
     },
     {
       "id": "t_f8780e7966644953b23ded3a6ce8e2a6",
@@ -4201,7 +4897,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_f8780e7966644953b23ded3a6ce8e2a6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f8780e7966644953b23ded3a6ce8e2a6.png"
     },
     {
       "id": "t_b7e50ea47abe42559b286b66964498d7",
@@ -4225,7 +4921,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b7e50ea47abe42559b286b66964498d7.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b7e50ea47abe42559b286b66964498d7.png"
     },
     {
       "id": "t_6334b67231b84fcaa62320fa65b7c77f",
@@ -4249,7 +4945,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6334b67231b84fcaa62320fa65b7c77f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6334b67231b84fcaa62320fa65b7c77f.png"
     },
     {
       "id": "t_49dd5ac993f24e078ae1a0606b95a49f",
@@ -4273,7 +4969,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_49dd5ac993f24e078ae1a0606b95a49f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_49dd5ac993f24e078ae1a0606b95a49f.png"
     },
     {
       "id": "t_19532c1221be449481385eaf7c42a279",
@@ -4297,7 +4993,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_19532c1221be449481385eaf7c42a279.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_19532c1221be449481385eaf7c42a279.png"
     },
     {
       "id": "t_2bba64e6e7d24423bbd3d2a08fe5c780",
@@ -4321,7 +5017,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2bba64e6e7d24423bbd3d2a08fe5c780.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2bba64e6e7d24423bbd3d2a08fe5c780.png"
     },
     {
       "id": "t_1d96ba0ba09f44e7a9e3f497526013fa",
@@ -4345,7 +5041,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1d96ba0ba09f44e7a9e3f497526013fa.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1d96ba0ba09f44e7a9e3f497526013fa.png"
     },
     {
       "id": "t_9359b338708e4df1a8bdc6220b95e527",
@@ -4369,7 +5065,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9359b338708e4df1a8bdc6220b95e527.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9359b338708e4df1a8bdc6220b95e527.png"
     },
     {
       "id": "t_795e8b2422db48ca86b5de4a2de94b4c",
@@ -4393,7 +5089,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_795e8b2422db48ca86b5de4a2de94b4c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_795e8b2422db48ca86b5de4a2de94b4c.png"
     },
     {
       "id": "t_a95ce899a2c24239b21bd1f787610d4b",
@@ -4417,7 +5113,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a95ce899a2c24239b21bd1f787610d4b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a95ce899a2c24239b21bd1f787610d4b.png"
     },
     {
       "id": "t_7432071d9b3c4526bfe61c05f91e1964",
@@ -4441,7 +5137,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7432071d9b3c4526bfe61c05f91e1964.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7432071d9b3c4526bfe61c05f91e1964.png"
     },
     {
       "id": "t_27eebd1d353b4aada53c8dfd22f7e08c",
@@ -4465,7 +5161,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_27eebd1d353b4aada53c8dfd22f7e08c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_27eebd1d353b4aada53c8dfd22f7e08c.png"
     },
     {
       "id": "t_eaa5ae3d73ac4599a0dcb865278684f2",
@@ -4489,7 +5185,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_eaa5ae3d73ac4599a0dcb865278684f2.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_eaa5ae3d73ac4599a0dcb865278684f2.png"
     },
     {
       "id": "t_a495cd2e3ac141729ce70da2bbf69005",
@@ -4513,7 +5209,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a495cd2e3ac141729ce70da2bbf69005.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a495cd2e3ac141729ce70da2bbf69005.png"
     },
     {
       "id": "t_8355dc4b93bf4a8896db89c7abdb804f",
@@ -4537,7 +5233,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8355dc4b93bf4a8896db89c7abdb804f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8355dc4b93bf4a8896db89c7abdb804f.png"
     },
     {
       "id": "t_6a5ff0062f8c46ad9bbb4c8dc7d9681c",
@@ -4561,7 +5257,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6a5ff0062f8c46ad9bbb4c8dc7d9681c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6a5ff0062f8c46ad9bbb4c8dc7d9681c.png"
     },
     {
       "id": "t_961ac5f68d8747db8b1e701cd0138931",
@@ -4585,7 +5281,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_961ac5f68d8747db8b1e701cd0138931.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_961ac5f68d8747db8b1e701cd0138931.png"
     },
     {
       "id": "t_6a99a6054e314aedb19af97d03ca66f8",
@@ -4609,7 +5305,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6a99a6054e314aedb19af97d03ca66f8.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6a99a6054e314aedb19af97d03ca66f8.png"
     },
     {
       "id": "t_0c5785ed91294fd9b87815926fb92c4a",
@@ -4633,7 +5329,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0c5785ed91294fd9b87815926fb92c4a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0c5785ed91294fd9b87815926fb92c4a.png"
     },
     {
       "id": "t_24fee629fc8d49008760b5da7a2122c6",
@@ -4657,7 +5353,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_24fee629fc8d49008760b5da7a2122c6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_24fee629fc8d49008760b5da7a2122c6.png"
     },
     {
       "id": "t_17e51ff3f84d463384561a781a909c5c",
@@ -4681,7 +5377,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_17e51ff3f84d463384561a781a909c5c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_17e51ff3f84d463384561a781a909c5c.png"
     },
     {
       "id": "t_52c7fee2d49a4cc7ab8500dc20bc917d",
@@ -4705,7 +5401,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_52c7fee2d49a4cc7ab8500dc20bc917d.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_52c7fee2d49a4cc7ab8500dc20bc917d.png"
     },
     {
       "id": "t_d90cfe5768e045d2b2f06f6a17de8f45",
@@ -4729,7 +5425,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_d90cfe5768e045d2b2f06f6a17de8f45.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d90cfe5768e045d2b2f06f6a17de8f45.png"
     },
     {
       "id": "t_2a7837af7fa54a4ca9da271ac72f339b",
@@ -4753,7 +5449,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2a7837af7fa54a4ca9da271ac72f339b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2a7837af7fa54a4ca9da271ac72f339b.png"
     },
     {
       "id": "t_b81dbc5c9ffa4286922c2989ef730638",
@@ -4777,7 +5473,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "functions.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b81dbc5c9ffa4286922c2989ef730638.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b81dbc5c9ffa4286922c2989ef730638.png"
     },
     {
       "id": "t_7a39ab5463814093913a2ab0ae8ba0bc",
@@ -4801,7 +5497,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7a39ab5463814093913a2ab0ae8ba0bc.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7a39ab5463814093913a2ab0ae8ba0bc.png"
     },
     {
       "id": "t_84a2738be35745da97a9b120c563b4b3",
@@ -4825,7 +5521,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_84a2738be35745da97a9b120c563b4b3.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_84a2738be35745da97a9b120c563b4b3.png"
     },
     {
       "id": "t_7f25b9f2bd3746b3ae8f95a82921de2b",
@@ -4849,7 +5545,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7f25b9f2bd3746b3ae8f95a82921de2b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7f25b9f2bd3746b3ae8f95a82921de2b.png"
     },
     {
       "id": "t_37b042e4a46346fda37c9af4b71fb404",
@@ -4873,7 +5569,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_37b042e4a46346fda37c9af4b71fb404.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_37b042e4a46346fda37c9af4b71fb404.png"
     },
     {
       "id": "t_7f564d75d3de45faa732ffdcec3f7ea5",
@@ -4897,7 +5593,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7f564d75d3de45faa732ffdcec3f7ea5.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7f564d75d3de45faa732ffdcec3f7ea5.png"
     },
     {
       "id": "t_84db6105618d4b2094f99106d0ccabf7",
@@ -4921,7 +5617,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_84db6105618d4b2094f99106d0ccabf7.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_84db6105618d4b2094f99106d0ccabf7.png"
     },
     {
       "id": "t_3d0c421d8fed4ea58e286d3bf1b1fb3a",
@@ -4945,7 +5641,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_3d0c421d8fed4ea58e286d3bf1b1fb3a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_3d0c421d8fed4ea58e286d3bf1b1fb3a.png"
     },
     {
       "id": "t_4cf5b14b6b0946ff80ac77ce5c4cb165",
@@ -4969,7 +5665,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4cf5b14b6b0946ff80ac77ce5c4cb165.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4cf5b14b6b0946ff80ac77ce5c4cb165.png"
     },
     {
       "id": "t_250a7184c7444a3a928fdcb92bc75bf9",
@@ -4993,7 +5689,31 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_250a7184c7444a3a928fdcb92bc75bf9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_250a7184c7444a3a928fdcb92bc75bf9.png"
+    },
+    {
+      "id": "t_e0721a6eed5249aabae6e0574f2bac3a",
+      "expr": "|1/√(x + i y) + i| = 1",
+      "extra_args": [],
+      "bounds": [
+        -1.1,
+        4.9,
+        -3.1,
+        2.9
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "ssaa": 1,
+      "pen_size": 1.0,
+      "dilate": "1",
+      "pad_left": 0,
+      "pad_right": 0,
+      "pad_top": 0,
+      "pad_bottom": 0,
+      "file": "implicit.rs",
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e0721a6eed5249aabae6e0574f2bac3a.png"
     },
     {
       "id": "t_2ccd8bdd9d2840bfbaee9b34138011fd",
@@ -5017,7 +5737,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "implicit.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2ccd8bdd9d2840bfbaee9b34138011fd.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2ccd8bdd9d2840bfbaee9b34138011fd.png"
     },
     {
       "id": "t_c4138320b0294abbb90cd60a913803c6",
@@ -5041,7 +5761,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "pad.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c4138320b0294abbb90cd60a913803c6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c4138320b0294abbb90cd60a913803c6.png"
     },
     {
       "id": "t_9a1733d1160f409b8d4036a802c9d602",
@@ -5065,7 +5785,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "pad.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9a1733d1160f409b8d4036a802c9d602.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9a1733d1160f409b8d4036a802c9d602.png"
     },
     {
       "id": "t_2b66412c864540eda3a593c39f4899dc",
@@ -5089,7 +5809,7 @@
       "pad_top": 0,
       "pad_bottom": 4,
       "file": "pad.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2b66412c864540eda3a593c39f4899dc.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2b66412c864540eda3a593c39f4899dc.png"
     },
     {
       "id": "t_448fa13b0349425c8da22d8adc9275db",
@@ -5113,7 +5833,7 @@
       "pad_top": 4,
       "pad_bottom": 0,
       "file": "pad.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_448fa13b0349425c8da22d8adc9275db.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_448fa13b0349425c8da22d8adc9275db.png"
     },
     {
       "id": "t_90e85ab048f04560bfc9eef9e32c4b9c",
@@ -5137,7 +5857,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_90e85ab048f04560bfc9eef9e32c4b9c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_90e85ab048f04560bfc9eef9e32c4b9c.png"
     },
     {
       "id": "t_a039ce4efca04d99b6a6bdd08b5b2bf4",
@@ -5161,7 +5881,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a039ce4efca04d99b6a6bdd08b5b2bf4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a039ce4efca04d99b6a6bdd08b5b2bf4.png"
     },
     {
       "id": "t_8844cc6c192544249d545aa4ff93fdfc",
@@ -5185,7 +5905,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8844cc6c192544249d545aa4ff93fdfc.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8844cc6c192544249d545aa4ff93fdfc.png"
     },
     {
       "id": "t_886f8b99d8394e8eae76907506d95f1e",
@@ -5209,7 +5929,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_886f8b99d8394e8eae76907506d95f1e.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_886f8b99d8394e8eae76907506d95f1e.png"
     },
     {
       "id": "t_812458dc9b594ace92306e2941a48539",
@@ -5233,7 +5953,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_812458dc9b594ace92306e2941a48539.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_812458dc9b594ace92306e2941a48539.png"
     },
     {
       "id": "t_98966651db534aa79c7e026b6d2171dd",
@@ -5257,7 +5977,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_98966651db534aa79c7e026b6d2171dd.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_98966651db534aa79c7e026b6d2171dd.png"
     },
     {
       "id": "t_af16b5074e804e86bc2bd7ce2fc07db0",
@@ -5281,7 +6001,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_af16b5074e804e86bc2bd7ce2fc07db0.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_af16b5074e804e86bc2bd7ce2fc07db0.png"
     },
     {
       "id": "t_1fc142fa2f4b49bc993234a1384220b0",
@@ -5305,7 +6025,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1fc142fa2f4b49bc993234a1384220b0.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1fc142fa2f4b49bc993234a1384220b0.png"
     },
     {
       "id": "t_302532e32f2f46ea96c82f312543de97",
@@ -5329,7 +6049,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_302532e32f2f46ea96c82f312543de97.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_302532e32f2f46ea96c82f312543de97.png"
     },
     {
       "id": "t_64942ef8f2d5401882f0d91820e506ac",
@@ -5353,7 +6073,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_64942ef8f2d5401882f0d91820e506ac.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_64942ef8f2d5401882f0d91820e506ac.png"
     },
     {
       "id": "t_b4bf85744ce444fb83f38ca9c6c56b30",
@@ -5377,7 +6097,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b4bf85744ce444fb83f38ca9c6c56b30.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b4bf85744ce444fb83f38ca9c6c56b30.png"
     },
     {
       "id": "t_6acfe3a561814938a3a3b01d5514e2ca",
@@ -5401,7 +6121,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6acfe3a561814938a3a3b01d5514e2ca.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6acfe3a561814938a3a3b01d5514e2ca.png"
     },
     {
       "id": "t_8aa880fe2833467084836d7dd21198c9",
@@ -5425,7 +6145,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_8aa880fe2833467084836d7dd21198c9.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_8aa880fe2833467084836d7dd21198c9.png"
     },
     {
       "id": "t_f2c688e095a9469fa6483e0d3dd0e36a",
@@ -5449,7 +6169,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_f2c688e095a9469fa6483e0d3dd0e36a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f2c688e095a9469fa6483e0d3dd0e36a.png"
     },
     {
       "id": "t_268ee2e1bec147d8989ab63963769bb0",
@@ -5473,7 +6193,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_268ee2e1bec147d8989ab63963769bb0.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_268ee2e1bec147d8989ab63963769bb0.png"
     },
     {
       "id": "t_f85bacb939644c6381c22568c3e8a54f",
@@ -5497,7 +6217,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_f85bacb939644c6381c22568c3e8a54f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_f85bacb939644c6381c22568c3e8a54f.png"
     },
     {
       "id": "t_539949c082ff4b319c98c9f68e9a3d14",
@@ -5521,7 +6241,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_539949c082ff4b319c98c9f68e9a3d14.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_539949c082ff4b319c98c9f68e9a3d14.png"
     },
     {
       "id": "t_55ac60d148b44bbe9aad186ee255c61c",
@@ -5545,7 +6265,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_55ac60d148b44bbe9aad186ee255c61c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_55ac60d148b44bbe9aad186ee255c61c.png"
     },
     {
       "id": "t_7c7632d36c2c49499bbb8ac454a0063a",
@@ -5569,7 +6289,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7c7632d36c2c49499bbb8ac454a0063a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7c7632d36c2c49499bbb8ac454a0063a.png"
     },
     {
       "id": "t_83353dd50cd441c2b99967cd1333a601",
@@ -5593,7 +6313,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_83353dd50cd441c2b99967cd1333a601.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_83353dd50cd441c2b99967cd1333a601.png"
     },
     {
       "id": "t_dca178704b6b4f259552f104208e8110",
@@ -5617,7 +6337,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_dca178704b6b4f259552f104208e8110.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_dca178704b6b4f259552f104208e8110.png"
     },
     {
       "id": "t_9d71fb2ea4844f699a78bebc123772e2",
@@ -5641,7 +6361,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9d71fb2ea4844f699a78bebc123772e2.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9d71fb2ea4844f699a78bebc123772e2.png"
     },
     {
       "id": "t_b5438096e28242eea92db15e8786a563",
@@ -5665,7 +6385,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b5438096e28242eea92db15e8786a563.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b5438096e28242eea92db15e8786a563.png"
     },
     {
       "id": "t_0e2ef4e21ed34beeb4279b4c5c36a228",
@@ -5689,7 +6409,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0e2ef4e21ed34beeb4279b4c5c36a228.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0e2ef4e21ed34beeb4279b4c5c36a228.png"
     },
     {
       "id": "t_c6f55e36d9ce4673bad541e0b1ad5f24",
@@ -5713,7 +6433,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c6f55e36d9ce4673bad541e0b1ad5f24.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c6f55e36d9ce4673bad541e0b1ad5f24.png"
     },
     {
       "id": "t_e80f0dbadfeb49248226ec4cc859385f",
@@ -5737,7 +6457,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_e80f0dbadfeb49248226ec4cc859385f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e80f0dbadfeb49248226ec4cc859385f.png"
     },
     {
       "id": "t_14c9b1bb6ad04e4bb1c5252a73c96e51",
@@ -5761,7 +6481,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_14c9b1bb6ad04e4bb1c5252a73c96e51.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_14c9b1bb6ad04e4bb1c5252a73c96e51.png"
     },
     {
       "id": "t_1e66c48b91f74a9592b2c53adc73bb37",
@@ -5785,7 +6505,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1e66c48b91f74a9592b2c53adc73bb37.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1e66c48b91f74a9592b2c53adc73bb37.png"
     },
     {
       "id": "t_4f1d55a0923c4d4fb6cbcc67ea8b12fb",
@@ -5809,7 +6529,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4f1d55a0923c4d4fb6cbcc67ea8b12fb.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4f1d55a0923c4d4fb6cbcc67ea8b12fb.png"
     },
     {
       "id": "t_953663f505aa46f2a7dfbb460e5da84a",
@@ -5833,7 +6553,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_953663f505aa46f2a7dfbb460e5da84a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_953663f505aa46f2a7dfbb460e5da84a.png"
     },
     {
       "id": "t_ec7bc6583a004fca8a4dfefe5d24ca8b",
@@ -5857,7 +6577,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ec7bc6583a004fca8a4dfefe5d24ca8b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ec7bc6583a004fca8a4dfefe5d24ca8b.png"
     },
     {
       "id": "t_2ce09882cb1a4de9a007f124c2dc36af",
@@ -5881,7 +6601,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_2ce09882cb1a4de9a007f124c2dc36af.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_2ce09882cb1a4de9a007f124c2dc36af.png"
     },
     {
       "id": "t_7da3ecab3414467aa8d3e832e231e70c",
@@ -5905,7 +6625,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7da3ecab3414467aa8d3e832e231e70c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7da3ecab3414467aa8d3e832e231e70c.png"
     },
     {
       "id": "t_edb96325adb6497cbb0173eb9d5496cc",
@@ -5929,7 +6649,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_edb96325adb6497cbb0173eb9d5496cc.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_edb96325adb6497cbb0173eb9d5496cc.png"
     },
     {
       "id": "t_c6947324ad53422e9076ce55e9073913",
@@ -5953,7 +6673,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c6947324ad53422e9076ce55e9073913.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c6947324ad53422e9076ce55e9073913.png"
     },
     {
       "id": "t_bfe7a22400304fa0bf9d0260f522f047",
@@ -5977,7 +6697,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_bfe7a22400304fa0bf9d0260f522f047.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_bfe7a22400304fa0bf9d0260f522f047.png"
     },
     {
       "id": "t_5b818fabfa484eb5962ab7ecaa5c9ad3",
@@ -6001,7 +6721,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_5b818fabfa484eb5962ab7ecaa5c9ad3.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_5b818fabfa484eb5962ab7ecaa5c9ad3.png"
     },
     {
       "id": "t_c99d61b6e2324c6c8f307b3a90b522d4",
@@ -6025,7 +6745,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_c99d61b6e2324c6c8f307b3a90b522d4.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_c99d61b6e2324c6c8f307b3a90b522d4.png"
     },
     {
       "id": "t_691bf895ae1d43dea59870f72fd12e72",
@@ -6049,7 +6769,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_691bf895ae1d43dea59870f72fd12e72.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_691bf895ae1d43dea59870f72fd12e72.png"
     },
     {
       "id": "t_cc32d623d19a4e0c8bea3a9c6d7138eb",
@@ -6073,7 +6793,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "parametric.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_cc32d623d19a4e0c8bea3a9c6d7138eb.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_cc32d623d19a4e0c8bea3a9c6d7138eb.png"
     },
     {
       "id": "t_e4148fc295e94cc5bfde9377ab10a146",
@@ -6097,7 +6817,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "pen_size.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_e4148fc295e94cc5bfde9377ab10a146.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e4148fc295e94cc5bfde9377ab10a146.png"
     },
     {
       "id": "t_0226139f3e7442c997a1e90bb621708e",
@@ -6121,7 +6841,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "pen_size.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_0226139f3e7442c997a1e90bb621708e.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_0226139f3e7442c997a1e90bb621708e.png"
     },
     {
       "id": "t_9c1e98e649b846cd83ac47232cc5f109",
@@ -6145,7 +6865,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "pen_size.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_9c1e98e649b846cd83ac47232cc5f109.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_9c1e98e649b846cd83ac47232cc5f109.png"
     },
     {
       "id": "t_cd41667be38b47c39921b668bf27992b",
@@ -6169,7 +6889,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "pen_size.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_cd41667be38b47c39921b668bf27992b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_cd41667be38b47c39921b668bf27992b.png"
     },
     {
       "id": "t_b1b247d3dba94a98a1e89ae9099bb442",
@@ -6193,7 +6913,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b1b247d3dba94a98a1e89ae9099bb442.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b1b247d3dba94a98a1e89ae9099bb442.png"
     },
     {
       "id": "t_cc34e20f7186486690b8cf44e6eee27f",
@@ -6217,7 +6937,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_cc34e20f7186486690b8cf44e6eee27f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_cc34e20f7186486690b8cf44e6eee27f.png"
     },
     {
       "id": "t_4ccd608823904d1a935a15cc36d17c7f",
@@ -6241,7 +6961,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4ccd608823904d1a935a15cc36d17c7f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4ccd608823904d1a935a15cc36d17c7f.png"
     },
     {
       "id": "t_a96f22e561114a4ca946e8e0aae6d124",
@@ -6265,7 +6985,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_a96f22e561114a4ca946e8e0aae6d124.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_a96f22e561114a4ca946e8e0aae6d124.png"
     },
     {
       "id": "t_cd74d6c729494e8a9249b739d8986e50",
@@ -6289,7 +7009,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_cd74d6c729494e8a9249b739d8986e50.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_cd74d6c729494e8a9249b739d8986e50.png"
     },
     {
       "id": "t_aa74fbf9a5ae4501a4e5bd9730a75723",
@@ -6313,7 +7033,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_aa74fbf9a5ae4501a4e5bd9730a75723.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_aa74fbf9a5ae4501a4e5bd9730a75723.png"
     },
     {
       "id": "t_b6ca9a802ce4498f8b8b5e92c30e1fa6",
@@ -6337,7 +7057,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_b6ca9a802ce4498f8b8b5e92c30e1fa6.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_b6ca9a802ce4498f8b8b5e92c30e1fa6.png"
     },
     {
       "id": "t_53a9535dc7a348c6b8eea80e7a27982f",
@@ -6361,7 +7081,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_53a9535dc7a348c6b8eea80e7a27982f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_53a9535dc7a348c6b8eea80e7a27982f.png"
     },
     {
       "id": "t_34429ea795494b0593297fdb67e1c823",
@@ -6385,7 +7105,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_34429ea795494b0593297fdb67e1c823.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_34429ea795494b0593297fdb67e1c823.png"
     },
     {
       "id": "t_d32ed36d48f94fc8960be7e237e99913",
@@ -6409,7 +7129,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_d32ed36d48f94fc8960be7e237e99913.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d32ed36d48f94fc8960be7e237e99913.png"
     },
     {
       "id": "t_6c81a6bd650d4af2806953aa6668fc7f",
@@ -6433,7 +7153,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_6c81a6bd650d4af2806953aa6668fc7f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_6c81a6bd650d4af2806953aa6668fc7f.png"
     },
     {
       "id": "t_4e807a8c807c419e8b1442aced86251f",
@@ -6457,7 +7177,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4e807a8c807c419e8b1442aced86251f.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4e807a8c807c419e8b1442aced86251f.png"
     },
     {
       "id": "t_ec54de81941547d9a1bfec6f09badf75",
@@ -6481,7 +7201,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_ec54de81941547d9a1bfec6f09badf75.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_ec54de81941547d9a1bfec6f09badf75.png"
     },
     {
       "id": "t_1a810505ca14423bbe7d14eb1d03119c",
@@ -6505,7 +7225,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_1a810505ca14423bbe7d14eb1d03119c.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_1a810505ca14423bbe7d14eb1d03119c.png"
     },
     {
       "id": "t_982d527b142a45d0a2d4021e365a796e",
@@ -6529,7 +7249,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_982d527b142a45d0a2d4021e365a796e.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_982d527b142a45d0a2d4021e365a796e.png"
     },
     {
       "id": "t_921233ad41b84eb9bd0c9882ce2c0a6d",
@@ -6553,7 +7273,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_921233ad41b84eb9bd0c9882ce2c0a6d.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_921233ad41b84eb9bd0c9882ce2c0a6d.png"
     },
     {
       "id": "t_4023fdbfd66c4d928a95264e84b2afdb",
@@ -6577,7 +7297,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "polar.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4023fdbfd66c4d928a95264e84b2afdb.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4023fdbfd66c4d928a95264e84b2afdb.png"
     },
     {
       "id": "t_4b288ec719e249e7bcd0f96a4ae51011",
@@ -6601,7 +7321,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "ssaa.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_4b288ec719e249e7bcd0f96a4ae51011.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_4b288ec719e249e7bcd0f96a4ae51011.png"
     },
     {
       "id": "t_7566712cf4224f3f9df071f363ebdb89",
@@ -6625,7 +7345,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "ssaa.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_7566712cf4224f3f9df071f363ebdb89.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_7566712cf4224f3f9df071f363ebdb89.png"
     },
     {
       "id": "t_216015c57aff43cd9d0add14a406a32a",
@@ -6649,7 +7369,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "ssaa.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_216015c57aff43cd9d0add14a406a32a.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_216015c57aff43cd9d0add14a406a32a.png"
     },
     {
       "id": "t_379c733730ac4c1fa319ee9b20547021",
@@ -6673,7 +7393,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "ssaa.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_379c733730ac4c1fa319ee9b20547021.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_379c733730ac4c1fa319ee9b20547021.png"
     },
     {
       "id": "t_faafc5de961744ac8be80987b3ac8b79",
@@ -6697,7 +7417,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "ssaa.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_faafc5de961744ac8be80987b3ac8b79.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_faafc5de961744ac8be80987b3ac8b79.png"
     },
     {
       "id": "t_d8a70cd2f6b14bc0881fbf36659e413b",
@@ -6721,7 +7441,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "ssaa.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_d8a70cd2f6b14bc0881fbf36659e413b.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_d8a70cd2f6b14bc0881fbf36659e413b.png"
     },
     {
       "id": "t_e5d7b2480d9a425384548aa3b1a8ca99",
@@ -6745,7 +7465,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "ssaa.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_e5d7b2480d9a425384548aa3b1a8ca99.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_e5d7b2480d9a425384548aa3b1a8ca99.png"
     },
     {
       "id": "t_dcd1697a9e854a47bd41f0497535db97",
@@ -6769,7 +7489,7 @@
       "pad_top": 0,
       "pad_bottom": 0,
       "file": "ssaa.rs",
-      "reference": "upstream/graphest-f4bab6d/rust/tests/graph_tests/reference/t_dcd1697a9e854a47bd41f0497535db97.png"
+      "reference": "upstream/graphest-4e55c28/rust/tests/graph_tests/reference/t_dcd1697a9e854a47bd41f0497535db97.png"
     }
   ]
 }

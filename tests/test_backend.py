@@ -117,10 +117,14 @@ class BackendTests(unittest.TestCase):
         self.assertIn("sin", data["normalized"])
 
     def test_parse_unicode(self):
-        status, _, body = self.post_json("/api/parse", {"relation": "y = √x + π"})
+        status, _, body = self.post_json("/api/parse", {"relation": "y = √(x) + π"})
         self.assertEqual(status, 200)
         data = json.loads(body)
         self.assertTrue(data["ok"], data)
+        status, _, body = self.post_json("/api/parse", {"relation": "y = √x + π"})
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertFalse(data["ok"], "√ requires parentheses upstream")
         status, _, body = self.post_json("/api/parse", {"relation": "r = 1 + cos(θ)"})
         data = json.loads(body)
         self.assertTrue(data["ok"], data)
@@ -431,7 +435,7 @@ class BackendTests(unittest.TestCase):
         items = fixture["items"]
         self.assertEqual(len(items), 48)
         # Two upstream examples intentionally describe the empty set.
-        known_empty = {"y = sqrt(x-3) sqrt(1-x)"}
+        known_empty = {"y = √(x-3) √(1-x)"}
         for index, item in enumerate(items, 1):
             relation = item["relation"]
             with self.subTest(index=index, name=item["name"]):
@@ -513,7 +517,10 @@ class BackendTests(unittest.TestCase):
             "y = FresnelS(x)", "y = FresnelC(x)", "y = S(x)", "y = C(x)",
             "y = En(2, x)", "y = ExpIntegralE(2, x)", "y = sinc(x)",
             "y = rankedMin([x, 1, 2], 1)", "y = rankedMax([x, 1], 1)",
-            "y = if(x > 0, x, -x)", "y = mod(x, 2)", "y = gcd(floor(x), 6)", "y = lcm(floor(x), 2)",
+            "y = if(x > 0, x, -x)", "y = if(x > 0, x)", "y = if(x < 0, -1, x = 0, 0, 1)",
+            "y = zeta(x, 1/2)", "y = ζ(x, 1/2)", "y = √(abs(x))",
+            "y = EllipticFInc(x/10, 1/2)", "y = sn(x + i y, 1/2)",
+            "y = mod(x, 2)", "y = gcd(floor(x), 6)", "y = lcm(floor(x), 2)",
             "y = max(x, 0)", "y = min(x, 0)", "y = hypot(x, 2)", "y = atan2(x, 2)",
             "y = floor(x)", "y = ceil(x)", "y = round(x)", "y = sgn(x)",
             "y = sqrt(x)", "abs(x) + abs(y) = 1", "y = sin⁻¹(x)", "y = cos⁻¹(x)",
